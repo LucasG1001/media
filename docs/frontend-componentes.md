@@ -14,12 +14,21 @@ Card e grade da aba de catálogo (resultado de busca na API externa). O mesmo `M
 na biblioteca, dentro do `FranchiseGrid` — as props que mudam seu comportamento lá
 (`isCollectionCover`, chip de último acesso) estão em `docs/frontend-colecoes.md`.
 
-O rodapé do card (`renderMeta` em `config/cards.tsx`) mostra onde assistir, até 3 ícones: anime usa
-os `streamingLinks` da AniList (catálogo e biblioteca); filmes e séries usam os logos de
-`watchProviders` (`providerIcons`, um por serviço via `uniqueProviders`) **só na biblioteca** — as
-listagens do catálogo do TMDB não trazem provedor, e buscá-lo custaria 1 requisição por card. Em
-séries, capa e temporadas mostram os logos da série. Jogos mostram ícones de loja (`storeSlugs`),
-que só existem no catálogo.
+O rodapé do card (`renderMeta` em `config/cards.tsx`) mostra onde assistir/jogar:
+
+- **anime**: até 3 ícones dos `streamingLinks` da AniList (catálogo e biblioteca) — glifos brancos
+  que a AniList desenha por serviço.
+- **filmes e séries**: até 3, um por serviço (`uniqueProviders`), **só na biblioteca** — as listagens
+  do catálogo do TMDB não trazem provedor, e buscá-lo custaria 1 requisição por card. O logo do TMDB
+  é um quadrado colorido com o nome escrito, ilegível em 16 px, então `config/providerGlyphs.ts` troca
+  pelo **mesmo glifo da AniList** quando o serviço tem um (Netflix, Prime Video, Disney+, Max, Apple
+  TV+, Crunchyroll…; chave = `providerKey`). Sem glifo (Globoplay, Paramount+, MUBI…) ou se ele não
+  carregar (`fallback` do `CoverImage`), fica o logo do TMDB. Em séries, capa e temporadas mostram os
+  da série.
+- **jogos**: até 4 ícones de **plataforma**, um por família (`platformFamilies`: PS4 e PS5 viram um
+  PlayStation só), no catálogo e na biblioteca — o mesmo dado do filtro Plataformas. Os SVGs (Material
+  Design Icons, Apache-2.0) ficam embutidos em `MediaCard/PlatformIcons.tsx`, não numa CDN, para
+  aparecerem offline. A loja não vai mais no card: fica no "Onde comprar" do drawer.
 
 ## 2. Biblioteca — `FranchiseGrid`
 

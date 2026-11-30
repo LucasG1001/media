@@ -4,6 +4,7 @@ import {
   animePlatforms,
   buildPlatformOptions,
   hasAnyPlatform,
+  platformFamilies,
   providerKey,
   providerNames,
   sameProviders,
@@ -108,6 +109,35 @@ describe("provedores do TMDB", () => {
     expect(sameProviders([globoplay, netflix], [netflix, globoplay])).toBe(false);
     expect(sameProviders([{ ...netflix, logo: "outro.jpg" }], [netflix])).toBe(false);
     expect(sameProviders(null, [])).toBe(false);
+  });
+});
+
+describe("platformFamilies", () => {
+  // O card mostra a família, não a geração: PS4 e PS5 são um ícone só.
+  it("junta gerações e segue a ordem do card (PC e consoles antes de celular)", () => {
+    expect(
+      platformFamilies([
+        "Android",
+        "PlayStation 5",
+        "Nintendo Switch",
+        "PlayStation 4",
+        "Xbox Series X|S",
+        "PC (Microsoft Windows)",
+      ])
+    ).toEqual(["pc", "playstation", "xbox", "nintendo", "android"]);
+  });
+
+  it("reconhece os nomes da IGDB de cada família", () => {
+    expect(platformFamilies(["Wii U", "Game Boy Advance", "New Nintendo 3DS", "Super Nintendo Entertainment System"])).toEqual([
+      "nintendo",
+    ]);
+    expect(platformFamilies(["PlayStation Vita", "PlayStation VR2"])).toEqual(["playstation"]);
+    expect(platformFamilies(["Mac", "iOS", "Linux", "DOS"])).toEqual(["pc", "apple", "linux"]);
+  });
+
+  it("plataforma sem família conhecida fica sem ícone", () => {
+    expect(platformFamilies(["Google Stadia", "Arcade", "Web browser"])).toEqual([]);
+    expect(platformFamilies(null)).toEqual([]);
   });
 });
 

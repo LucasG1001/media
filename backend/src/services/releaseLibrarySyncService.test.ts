@@ -153,7 +153,6 @@ describe("refreshStaleGames", () => {
     rating: 9.3,
     metacritic: 93,
     gameStatus: "RELEASED",
-    storeSlugs: [],
     genres: ["Role-playing (RPG)"],
     platforms: ["PC (Microsoft Windows)", "PlayStation 5", "Nintendo Switch"],
   };

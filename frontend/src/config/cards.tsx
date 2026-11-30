@@ -6,15 +6,18 @@ import type { BookCard } from "../types/book";
 import type { GameCard } from "../types/game";
 import type { SeasonMember } from "../utils/seasonGroups";
 import type { MediaCardConfig } from "../components/MediaCard/MediaCard";
-import { StoreGlyph } from "../components/MediaCard/StoreIcons";
+import { PlatformGlyph } from "../components/MediaCard/PlatformIcons";
 import cardStyles from "../components/MediaCard/MediaCard.module.css";
 import { CoverImage } from "../components/CoverImage/CoverImage";
-import { providerKey, uniqueProviders } from "../utils/platformFacets";
+import { platformFamilies, providerKey, uniqueProviders } from "../utils/platformFacets";
+import { providerGlyph } from "./providerGlyphs";
 
 const MAX_CARD_PROVIDERS = 3;
+const MAX_CARD_PLATFORMS = 4;
 
-// Onde assistir no card de filmes e séries, no mesmo visual dos ícones de streaming do
-// anime. Só existe na biblioteca: as listagens do catálogo do TMDB não trazem provedor.
+// Onde assistir no card de filmes e séries, com o mesmo ícone branco do anime quando o
+// serviço tem um; sem ícone (ou se ele falhar), o logo do TMDB. Só existe na biblioteca:
+// as listagens do catálogo do TMDB não trazem provedor.
 function providerIcons(providers: WatchProvider[] | null | undefined): ReactNode {
   const shown = uniqueProviders(providers ?? []).slice(0, MAX_CARD_PROVIDERS);
   if (shown.length === 0) return null;
@@ -22,8 +25,32 @@ function providerIcons(providers: WatchProvider[] | null | undefined): ReactNode
     <div className={cardStyles.streamingIcons}>
       {shown.map((p) => {
         const name = providerKey(p.name);
-        return <CoverImage key={name} className={cardStyles.streamingIcon} src={p.logo} alt={name} title={name} />;
+        const glyph = providerGlyph(p.name);
+        const logo = <CoverImage className={cardStyles.streamingIcon} src={p.logo} alt={name} title={name} />;
+        return (
+          <CoverImage
+            key={name}
+            className={cardStyles.streamingIcon}
+            src={glyph ?? p.logo}
+            alt={name}
+            title={name}
+            fallback={glyph ? logo : null}
+          />
+        );
       })}
+    </div>
+  );
+}
+
+// Um ícone por família (PS4 e PS5 são um PlayStation só), no catálogo e na biblioteca.
+function platformIcons(platforms: string[] | null | undefined): ReactNode {
+  const families = platformFamilies(platforms).slice(0, MAX_CARD_PLATFORMS);
+  if (families.length === 0) return null;
+  return (
+    <div className={cardStyles.platformIcons}>
+      {families.map((family) => (
+        <PlatformGlyph key={family} family={family} className={cardStyles.platformIcon} />
+      ))}
     </div>
   );
 }
@@ -189,13 +216,7 @@ export const gameCardConfig: MediaCardConfig<GameCard> = {
   renderMeta: (g) => (
     <div className={cardStyles.meta}>
       <span className={cardStyles.year}>{g.released ? g.released.slice(0, 4) : "—"}</span>
-      {g.storeSlugs.length > 0 && (
-        <div className={cardStyles.storeIcons}>
-          {g.storeSlugs.slice(0, 3).map((slug) => (
-            <StoreGlyph key={slug} slug={slug} className={cardStyles.storeIcon} />
-          ))}
-        </div>
-      )}
+      {platformIcons(g.platforms)}
     </div>
   ),
 };

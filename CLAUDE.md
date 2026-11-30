@@ -237,7 +237,7 @@ facetado de Gêneros da biblioteca (ver `docs/frontend-colecoes.md`). **`watch_p
 `[{name, logo}]`, filmes/séries: TMDB, BR, só assinatura) e **`platforms`** (`TEXT[]`, jogos: IGDB)
 seguem o mesmo contrato (mesma semântica de `NULL`/`[]`, mesmos escritores, backfill do
 `detail_cache` no `migrate()`) e alimentam o filtro Onde assistir/Plataformas — anime usa o
-`streaming_links` que já existia — e o logo no card de filmes/séries.
+`streaming_links` que já existia — e os ícones do card (ver `docs/frontend-componentes.md` §1).
 
 **`imdb_id`** (`TEXT`) + **`tmdb_missing_at`** (`TIMESTAMPTZ`), só em `movie_library` e
 `series_library`, `readonly` no model — o TMDB apaga ids sem redirecionar. O refresh trata o 404 à

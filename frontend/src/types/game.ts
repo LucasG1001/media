@@ -16,7 +16,8 @@ export interface GameCard {
   rating: number | null;
   metacritic: number | null;
   gameStatus: string;
-  storeSlugs: string[];
+  // Nomes da IGDB (PC, PS5…): o card mostra um ícone por família.
+  platforms: string[];
 }
 
 export interface GameDetail extends GameCard {
@@ -25,7 +26,6 @@ export interface GameDetail extends GameCard {
   website: string | null;
   developers: string[];
   publishers: string[];
-  platforms: string[];
   genres: string[];
   esrb: string | null;
   stores: GameStore[];

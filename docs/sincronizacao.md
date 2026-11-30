@@ -179,7 +179,7 @@ Jogo que não voltar na resposta (removido da IGDB) é pulado — a linha fica c
 
 **O que grava:** `title`, `background_image`, `released`, `metacritic`, `game_status`, `genres`,
 `platforms`, `synced_at`. `platforms` (PC, PS5…, nomes da IGDB) vem no mesmo lote (`platforms.name`
-no `SYNC_FIELDS`) e alimenta o filtro "Plataformas" da biblioteca.
+no `SYNC_FIELDS`) e alimenta o filtro "Plataformas" e os ícones do card da biblioteca.
 
 `game_modes` **não** entra aqui: é preenchido na criação, pelo controller. O backfill de boot
 (§5) existe só para as linhas antigas.

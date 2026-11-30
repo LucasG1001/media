@@ -230,23 +230,17 @@
   object-fit: contain;
 }
 
-.storeIcons {
+.platformIcons {
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.storeIcon {
+.platformIcon {
   width: 16px;
   height: 16px;
   flex-shrink: 0;
-  background-color: var(--color-text-secondary);
-  mask-repeat: no-repeat;
-  mask-position: center;
-  mask-size: contain;
-  -webkit-mask-repeat: no-repeat;
-  -webkit-mask-position: center;
-  -webkit-mask-size: contain;
+  color: var(--color-text-secondary);
 }
 
 .addButton {

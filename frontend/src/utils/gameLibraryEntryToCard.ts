@@ -10,6 +10,6 @@ export function gameLibraryEntryToCard(entry: GameLibraryEntry): GameCard {
     rating: null,
     metacritic: entry.metacritic,
     gameStatus: entry.gameStatus || "RELEASED",
-    storeSlugs: [],
+    platforms: entry.platforms ?? [],
   };
 }

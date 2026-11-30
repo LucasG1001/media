@@ -6,8 +6,28 @@ vi.mock("../lib/igdbAuth.js", () => ({
   getIgdbClientId: vi.fn().mockReturnValue("client"),
 }));
 
-const { fetchGamesSyncData } = await import("./igdbService.js");
+const { fetchGamesSyncData, searchGames } = await import("./igdbService.js");
 const { cachedRequest } = await import("../lib/httpClient.js");
+
+// O card mostra um ícone por família de plataforma, no catálogo e na biblioteca;
+// a loja ficou só no detalhe ("Onde comprar").
+describe("game cards", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("bring the platforms instead of the store websites", async () => {
+    vi.mocked(cachedRequest).mockResolvedValue([
+      { id: 1942, name: "The Witcher 3", platforms: [{ name: "PC (Microsoft Windows)" }, { name: "Nintendo Switch" }] },
+      { id: 7, name: "Sem plataforma conhecida" },
+    ]);
+
+    const { games } = await searchGames("witcher");
+
+    const body = String(vi.mocked(cachedRequest).mock.calls[0][0].data);
+    expect(body).toContain("platforms.name");
+    expect(body).not.toContain("websites");
+    expect(games.map((g) => g.platforms)).toEqual([["PC (Microsoft Windows)", "Nintendo Switch"], []]);
+  });
+});
 
 describe("fetchGamesSyncData", () => {
   beforeEach(() => vi.clearAllMocks());

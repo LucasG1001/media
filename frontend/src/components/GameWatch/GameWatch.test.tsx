@@ -43,7 +43,6 @@ function detail(igdbId: number, patch: Partial<GameDetail> = {}): GameDetail {
     rating: null,
     metacritic: null,
     gameStatus: "RELEASED",
-    storeSlugs: [],
     summary: null,
     description: `Descrição do jogo ${igdbId}`,
     website: null,

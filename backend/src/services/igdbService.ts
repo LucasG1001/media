@@ -20,11 +20,10 @@ const PAGE_SIZE = 20;
 const CACHE_TTL_MS = 60 * 60 * 1000;
 
 const CARD_FIELDS =
-  "fields name, cover.image_id, first_release_date, total_rating, aggregated_rating, websites.type;";
+  "fields name, cover.image_id, first_release_date, total_rating, aggregated_rating, platforms.name;";
 
 const SYNC_FIELDS =
-  "fields name, cover.image_id, first_release_date, total_rating, aggregated_rating, websites.type, genres.name, " +
-  "platforms.name;";
+  "fields name, cover.image_id, first_release_date, total_rating, aggregated_rating, platforms.name, genres.name;";
 
 const DETAIL_FIELDS =
   "fields name, summary, cover.image_id, artworks.image_id, screenshots.image_id, videos.video_id, videos.name, " +
@@ -91,15 +90,6 @@ function deriveStatus(unix: number | null | undefined): string {
   return unix * 1000 <= Date.now() ? "RELEASED" : "UPCOMING";
 }
 
-function storeSlugsFrom(websites: IgdbWebsite[] | undefined): string[] {
-  const slugs: string[] = [];
-  for (const site of websites ?? []) {
-    const store = STORE_SITES[site.type];
-    if (store && !slugs.includes(store.slug)) slugs.push(store.slug);
-  }
-  return slugs;
-}
-
 function storesFrom(websites: IgdbWebsite[] | undefined): GameStore[] {
   const stores: GameStore[] = [];
   const seen = new Set<string>();
@@ -126,7 +116,7 @@ function toGameCard(game: IgdbGameListItem): GameCard {
     rating: ratingToTen(game.total_rating),
     metacritic: game.aggregated_rating != null ? Math.round(game.aggregated_rating) : null,
     gameStatus: deriveStatus(game.first_release_date),
-    storeSlugs: storeSlugsFrom(game.websites),
+    platforms: (game.platforms ?? []).map((p) => p.name),
   };
 }
 
@@ -188,7 +178,7 @@ export async function discoverGameCollection(gameId: number): Promise<{ collecti
   const data = await igdbQuery<IgdbCollection[]>(
     "collections",
     `fields name, games.name, games.cover.image_id, games.first_release_date, games.total_rating, ` +
-      `games.aggregated_rating, games.websites.type, games.game_type; where id = ${collectionId};`
+      `games.aggregated_rating, games.platforms.name, games.game_type; where id = ${collectionId};`
   );
 
   const members = (data[0]?.games ?? [])
@@ -218,26 +208,20 @@ export async function fetchGameModes(ids: number[]): Promise<Map<number, string[
   return result;
 }
 
-export type GameSyncResult = GameCard & { genres: string[]; platforms: string[] };
-
 // Dados de sync por igdbId. Uma query por lote (mesmo limite da IGDB do
 // fetchGameModes: o chamador fatia em ≤500). Jogo que sumiu da IGDB não volta
 // no Map — o chamador simplesmente não atualiza a linha.
-export async function fetchGamesSyncData(ids: number[]): Promise<Map<number, GameSyncResult>> {
-  const result = new Map<number, GameSyncResult>();
+export async function fetchGamesSyncData(ids: number[]): Promise<Map<number, GameCard & { genres: string[] }>> {
+  const result = new Map<number, GameCard & { genres: string[] }>();
   const unique = [...new Set(ids)];
   if (unique.length === 0) return result;
 
-  const data = await igdbQuery<(IgdbGameListItem & Pick<IgdbGameDetail, "genres" | "platforms">)[]>(
+  const data = await igdbQuery<(IgdbGameListItem & Pick<IgdbGameDetail, "genres">)[]>(
     "games",
     `${SYNC_FIELDS} where id = (${unique.join(",")}); limit ${unique.length};`
   );
   for (const game of data) {
-    result.set(game.id, {
-      ...toGameCard(game),
-      genres: (game.genres ?? []).map((g) => g.name),
-      platforms: (game.platforms ?? []).map((p) => p.name),
-    });
+    result.set(game.id, { ...toGameCard(game), genres: (game.genres ?? []).map((g) => g.name) });
   }
   return result;
 }
@@ -259,7 +243,6 @@ export async function fetchGameById(id: number): Promise<GameDetail> {
     website: official?.url ?? null,
     developers: companies.filter((c) => c.developer).map((c) => c.company.name),
     publishers: companies.filter((c) => c.publisher).map((c) => c.company.name),
-    platforms: (game.platforms ?? []).map((p) => p.name),
     genres: (game.genres ?? []).map((g) => g.name),
     esrb: null,
     stores: storesFrom(game.websites),

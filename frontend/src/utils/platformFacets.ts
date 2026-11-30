@@ -71,3 +71,37 @@ export const GAME_PLATFORM_LABELS: Record<string, string> = {
   "PC (Microsoft Windows)": "PC",
   "Web browser": "Navegador",
 };
+
+export type PlatformFamily = "pc" | "playstation" | "xbox" | "nintendo" | "apple" | "android" | "linux";
+
+// Família de cada plataforma da IGDB, na ordem em que o card as mostra (PC e consoles
+// antes de celular). O card mostra a família, não a geração: PS4 e PS5 são um ícone só.
+// Plataforma fora da lista (Stadia, Arcade, Sega, VR…) fica sem ícone.
+const PLATFORM_FAMILY_RULES: [PlatformFamily, RegExp][] = [
+  ["pc", /^(PC \(Microsoft Windows\)|DOS)$/],
+  ["playstation", /^PlayStation/],
+  ["xbox", /^Xbox/],
+  ["nintendo", /^(Nintendo|New Nintendo|Wii|Game Boy|Family Computer|Super Famicom|Super Nintendo|Virtual Boy)/],
+  ["apple", /^(Mac|iOS)$/],
+  ["android", /^Android$/],
+  ["linux", /^Linux$/],
+];
+
+export const PLATFORM_FAMILY_LABELS: Record<PlatformFamily, string> = {
+  pc: "PC",
+  playstation: "PlayStation",
+  xbox: "Xbox",
+  nintendo: "Nintendo",
+  apple: "Apple",
+  android: "Android",
+  linux: "Linux",
+};
+
+export function platformFamilies(platforms: string[] | null | undefined): PlatformFamily[] {
+  const found = new Set<PlatformFamily>();
+  for (const name of platforms ?? []) {
+    const rule = PLATFORM_FAMILY_RULES.find(([, pattern]) => pattern.test(name));
+    if (rule) found.add(rule[0]);
+  }
+  return PLATFORM_FAMILY_RULES.map(([family]) => family).filter((family) => found.has(family));
+}
