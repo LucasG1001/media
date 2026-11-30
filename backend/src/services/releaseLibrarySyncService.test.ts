@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { AxiosError } from "axios";
 import type { AxiosResponse } from "axios";
 import type { MovieLibraryEntry } from "../types/movieLibrary.js";
+import type { GameLibraryEntry } from "../types/gameLibrary.js";
 
 vi.mock("../models/movieLibraryModel.js", () => ({
   findStaleMovies: vi.fn(),
@@ -27,10 +28,12 @@ vi.mock("./notifyService.js", () => ({
   notifyTmdbRelocated: vi.fn().mockResolvedValue(undefined),
 }));
 
-const { refreshStaleMovies } = await import("./releaseLibrarySyncService.js");
+const { refreshStaleMovies, refreshStaleGames } = await import("./releaseLibrarySyncService.js");
 const { findStaleMovies, updateMovieSyncData } = await import("../models/movieLibraryModel.js");
+const { findStaleGames, updateGameSyncData } = await import("../models/gameLibraryModel.js");
 const { movieMissingStore } = await import("../models/tmdbMissingModel.js");
 const { fetchMovieSyncData } = await import("./tmdbService.js");
+const { fetchGamesSyncData } = await import("./igdbService.js");
 const { notifyError, notifyTmdbMissing } = await import("./notifyService.js");
 
 function httpError(status: number): AxiosError {
@@ -53,6 +56,7 @@ function makeMovie(overrides: Partial<MovieLibraryEntry> = {}): MovieLibraryEntr
     movieStatus: "UPCOMING",
     collectionId: 1136366,
     genres: ["Animação"],
+    watchProviders: null,
     isCover: false,
     syncedAt: "2026-11-07T12:45:55Z",
     imdbId: null,
@@ -74,6 +78,7 @@ const fresh = {
   movieStatus: "RELEASED",
   genres: ["Animação"],
   imdbId: "tt18259538",
+  watchProviders: [{ name: "Netflix", logo: "https://image.tmdb.org/t/p/w92/netflix.jpg" }],
 };
 
 describe("refreshStaleMovies", () => {
@@ -133,5 +138,45 @@ describe("refreshStaleMovies", () => {
 
     expect(updateMovieSyncData).toHaveBeenCalledTimes(1);
     expect(updateMovieSyncData).toHaveBeenCalledWith(980431, fresh);
+  });
+});
+
+describe("refreshStaleGames", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const game = { id: "g1", igdbId: 1942 } as GameLibraryEntry;
+  const freshGame = {
+    id: 1942,
+    title: "The Witcher 3: Wild Hunt",
+    backgroundImage: null,
+    released: "2015-05-19",
+    rating: 9.3,
+    metacritic: 93,
+    gameStatus: "RELEASED",
+    storeSlugs: [],
+    genres: ["Role-playing (RPG)"],
+    platforms: ["PC (Microsoft Windows)", "PlayStation 5", "Nintendo Switch"],
+  };
+
+  // O filtro de Plataformas da biblioteca lê esta coluna, e é o job que a mantém.
+  it("stores the platforms that come in the batch", async () => {
+    vi.mocked(findStaleGames).mockResolvedValue([game]);
+    vi.mocked(fetchGamesSyncData).mockResolvedValue(new Map([[1942, freshGame]]));
+
+    await refreshStaleGames();
+
+    expect(updateGameSyncData).toHaveBeenCalledWith(
+      1942,
+      expect.objectContaining({ platforms: ["PC (Microsoft Windows)", "PlayStation 5", "Nintendo Switch"] })
+    );
+  });
+
+  it("leaves a game missing from IGDB untouched", async () => {
+    vi.mocked(findStaleGames).mockResolvedValue([game]);
+    vi.mocked(fetchGamesSyncData).mockResolvedValue(new Map());
+
+    await refreshStaleGames();
+
+    expect(updateGameSyncData).not.toHaveBeenCalled();
   });
 });

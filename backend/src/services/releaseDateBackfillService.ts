@@ -75,6 +75,7 @@ async function backfillSeriesLastAired(): Promise<number> {
             seasonList: fresh.seasonList,
             genres: fresh.genres,
             imdbId: fresh.imdbId,
+            watchProviders: fresh.watchProviders,
           });
           updated += 1;
         } catch (error) {

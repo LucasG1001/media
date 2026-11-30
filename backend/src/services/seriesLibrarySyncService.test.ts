@@ -53,6 +53,7 @@ const fresh = {
   seasonList: [],
   genres: ["Drama"],
   imdbId: "tt11280740",
+  watchProviders: [{ name: "Apple TV", logo: "https://image.tmdb.org/t/p/w92/appletv.jpg" }],
 };
 
 describe("refreshStaleSeries", () => {
@@ -86,5 +87,18 @@ describe("refreshStaleSeries", () => {
     await refreshStaleSeries();
 
     expect(updateSeriesSyncData).toHaveBeenCalledWith(800, expect.objectContaining({ imdbId: "tt11280740" }));
+  });
+
+  // O card e o filtro "Onde assistir" da biblioteca leem a coluna; o job a mantém fresca.
+  it("stores where to watch", async () => {
+    vi.mocked(findStaleSeries).mockResolvedValue([entry]);
+    vi.mocked(fetchSeriesSyncData).mockResolvedValue(fresh);
+
+    await refreshStaleSeries();
+
+    expect(updateSeriesSyncData).toHaveBeenCalledWith(
+      800,
+      expect.objectContaining({ watchProviders: [{ name: "Apple TV", logo: "https://image.tmdb.org/t/p/w92/appletv.jpg" }] })
+    );
   });
 });

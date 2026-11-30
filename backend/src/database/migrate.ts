@@ -562,6 +562,28 @@ export async function migrate(): Promise<void> {
     `);
   }
 
+  // Onde assistir (TMDB, BR, só assinatura) no formato do detalhe, [{name, logo}]:
+  // o card mostra o logo e o filtro usa o nome. NULL = nunca buscado (findStale*
+  // puxa a linha); [] = sem assinatura no BR. Backfill do detail_cache, sem requisição.
+  for (const table of ["movie_library", "series_library"]) {
+    await pool.query(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS watch_providers JSONB;`);
+    await pool.query(`
+      UPDATE ${table}
+         SET watch_providers = detail_cache->'detail'->'watchProviders'
+       WHERE watch_providers IS NULL
+         AND jsonb_typeof(detail_cache->'detail'->'watchProviders') = 'array';
+    `);
+  }
+
+  // Plataformas da IGDB (PC, PS5…). Mesma semântica de NULL/[] e backfill do genres.
+  await pool.query(`ALTER TABLE game_library ADD COLUMN IF NOT EXISTS platforms TEXT[];`);
+  await pool.query(`
+    UPDATE game_library
+       SET platforms = ARRAY(SELECT jsonb_array_elements_text(detail_cache->'detail'->'platforms'))
+     WHERE platforms IS NULL
+       AND jsonb_typeof(detail_cache->'detail'->'platforms') = 'array';
+  `);
+
   // O TMDB apaga ids (duplicata mesclada, placeholder removido) sem redirecionar.
   // imdb_id é a âncora para reencontrar o item via /find (NULL = nunca buscado);
   // tmdb_missing_at marca o primeiro 404 (NULL = existe). A linha nunca é removida.

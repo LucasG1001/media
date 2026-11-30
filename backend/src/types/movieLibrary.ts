@@ -1,7 +1,11 @@
+import type { WatchProvider } from "./movie.js";
+
 export type MovieLibraryStatus = "plan_to_watch" | "watched" | "rewatching" | "dropped";
 
 export interface MovieLibraryEntry {
   genres: string[] | null;
+  // Onde assistir (TMDB, BR, só assinatura); NULL = nunca buscado, [] = em nenhuma.
+  watchProviders: WatchProvider[] | null;
   id: string;
   tmdbId: number;
   title: string;
@@ -26,6 +30,7 @@ export interface MovieLibraryEntry {
 
 export interface CreateMovieLibraryEntry {
   genres?: string[] | null;
+  watchProviders?: WatchProvider[] | null;
   tmdbId: number;
   title: string;
   posterImage?: string | null;
@@ -39,6 +44,7 @@ export interface CreateMovieLibraryEntry {
 
 export interface UpdateMovieLibraryEntry {
   genres?: string[] | null;
+  watchProviders?: WatchProvider[] | null;
   title?: string;
   posterImage?: string | null;
   status?: MovieLibraryStatus;
@@ -51,6 +57,7 @@ export interface UpdateMovieLibraryEntry {
 
 export interface MovieSyncData {
   genres: string[];
+  watchProviders: WatchProvider[];
   title: string;
   posterImage: string | null;
   releaseDate: string | null;
@@ -61,6 +68,7 @@ export interface MovieSyncData {
 
 export interface MovieLibraryRow {
   genres: string[] | null;
+  watch_providers: WatchProvider[] | null;
   id: string;
   tmdb_id: number;
   title: string;

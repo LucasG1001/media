@@ -24,6 +24,7 @@ export const gameLibraryModel = createLibraryModel<GameLibraryEntry, CreateGameL
     { column: "is_cover", field: "isCover", default: false, readonly: true },
     { column: "game_modes", field: "gameModes", default: null },
     { column: "genres", field: "genres", default: null },
+    { column: "platforms", field: "platforms", default: null },
     { column: "synced_at", field: "syncedAt", default: null, readonly: true },
     { column: "notes", field: "notes", default: null },
   ],
@@ -48,6 +49,7 @@ function toEntry(row: GameLibraryRow): GameLibraryEntry {
     isCover: row.is_cover,
     gameModes: row.game_modes,
     genres: row.genres,
+    platforms: row.platforms,
     syncedAt: row.synced_at,
     notes: row.notes,
     finishedAt: row.finished_at,
@@ -110,6 +112,7 @@ export async function findStaleGames(
        AND (
          synced_at IS NULL
          OR genres IS NULL
+         OR platforms IS NULL
          OR (game_status = 'UPCOMING' AND synced_at < NOW() - ($1 || ' hours')::interval)
          OR (game_status != 'UPCOMING' AND synced_at < NOW() - ($2 || ' hours')::interval)
        )`,
@@ -129,9 +132,19 @@ export async function updateGameSyncData(igdbId: number, data: GameSyncData): Pr
          metacritic = COALESCE($5, metacritic),
          game_status = $6,
          genres = $7,
+         platforms = $8,
          synced_at = NOW()
      WHERE igdb_id = $1`,
-    [igdbId, data.title ?? null, data.backgroundImage ?? null, data.released ?? null, data.metacritic ?? null, data.gameStatus, data.genres]
+    [
+      igdbId,
+      data.title ?? null,
+      data.backgroundImage ?? null,
+      data.released ?? null,
+      data.metacritic ?? null,
+      data.gameStatus,
+      data.genres,
+      data.platforms,
+    ]
   );
 }
 

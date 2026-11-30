@@ -22,6 +22,7 @@ export const movieLibraryModel = createLibraryModel<MovieLibraryEntry, CreateMov
     { column: "movie_status", field: "movieStatus", default: "RELEASED" },
     { column: "collection_id", field: "collectionId", default: null },
     { column: "genres", field: "genres", default: null },
+    { column: "watch_providers", field: "watchProviders", default: null, json: true },
     { column: "is_cover", field: "isCover", default: false, readonly: true },
     { column: "synced_at", field: "syncedAt", default: null, readonly: true },
     { column: "imdb_id", field: "imdbId", default: null, readonly: true },
@@ -47,6 +48,7 @@ function toEntry(row: MovieLibraryRow): MovieLibraryEntry {
     movieStatus: row.movie_status,
     collectionId: row.collection_id,
     genres: row.genres,
+    watchProviders: row.watch_providers,
     isCover: row.is_cover,
     syncedAt: row.synced_at,
     imdbId: row.imdb_id,
@@ -62,8 +64,8 @@ function toEntry(row: MovieLibraryRow): MovieLibraryEntry {
 // TTL curto para não lançados (a data pode ser adiada) e longo para lançados,
 // que só mudam título/capa. `limit` espalha o primeiro backfill entre execuções:
 // o TMDB não tem endpoint em lote, é 1 requisição por filme. Filme que sumiu do
-// TMDB (tmdb_missing_at) sai do backfill de genres, que para ele não tem saída,
-// e volta só pelo TTL.
+// TMDB (tmdb_missing_at) sai do backfill de genres/watch_providers, que para ele
+// não tem saída, e volta só pelo TTL.
 export async function findStaleMovies(
   upcomingTtlHours: number,
   releasedTtlHours: number,
@@ -74,7 +76,7 @@ export async function findStaleMovies(
      WHERE status != 'dropped'
        AND (
          synced_at IS NULL
-         OR (tmdb_missing_at IS NULL AND genres IS NULL)
+         OR (tmdb_missing_at IS NULL AND (genres IS NULL OR watch_providers IS NULL))
          OR (movie_status = 'UPCOMING' AND synced_at < NOW() - ($1 || ' hours')::interval)
          OR (movie_status != 'UPCOMING' AND synced_at < NOW() - ($2 || ' hours')::interval)
        )
@@ -97,10 +99,21 @@ export async function updateMovieSyncData(tmdbId: number, data: MovieSyncData): 
          movie_status = $6,
          genres = $7,
          imdb_id = COALESCE($8, imdb_id),
+         watch_providers = $9,
          tmdb_missing_at = NULL,
          synced_at = NOW()
      WHERE tmdb_id = $1`,
-    [tmdbId, data.title ?? null, data.posterImage ?? null, data.releaseDate ?? null, data.runtime ?? null, data.movieStatus, data.genres, data.imdbId ?? null]
+    [
+      tmdbId,
+      data.title ?? null,
+      data.posterImage ?? null,
+      data.releaseDate ?? null,
+      data.runtime ?? null,
+      data.movieStatus,
+      data.genres,
+      data.imdbId ?? null,
+      JSON.stringify(data.watchProviders),
+    ]
   );
 }
 

@@ -65,6 +65,7 @@ meia hora.
 
 ```
 synced_at IS NULL
+OR genres IS NULL
 OR (anime_status != 'FINISHED'  AND synced_at < agora - 1h)
 OR (anime_status  = 'FINISHED'  AND synced_at < agora - 7 dias)
 ```
@@ -77,7 +78,8 @@ sincronizado** — ver §8.
 próprio: falha transitória num lote não descarta o que os outros já trouxeram.
 
 **O que grava:** `title`, `cover_image`, `format`, `total_episodes`, `anime_status`, `season_year`,
-`next_airing_episode`, `streaming_links`, `synced_at`.
+`next_airing_episode`, `streaming_links`, `end_date`, `genres`, `synced_at`. O `streaming_links` é
+o que alimenta o filtro "Onde assistir" da biblioteca de anime — sem coluna própria.
 
 **O que notifica:** episódio novo (`notifyNewEpisode`) e anime finalizado (`notifyAnimeFinished`).
 Só para linha que já tenha `synced_at` — no primeiro sync não há com o que comparar — e nunca para
@@ -95,24 +97,26 @@ episódio use o estado anterior antes de ele ser sobrescrito.
 ```
 status != 'dropped' AND (
   synced_at IS NULL
-  OR (tmdb_missing_at IS NULL AND (air_status IS NULL OR genres IS NULL))
+  OR (tmdb_missing_at IS NULL AND (air_status IS NULL OR genres IS NULL OR watch_providers IS NULL))
   OR (next_airing_episode IS NOT NULL AND synced_at < agora - 12h)
   OR (next_airing_episode IS NULL     AND synced_at < agora - 7 dias)
 )
 ```
 
 TTL de **12 horas** para série com episódio agendado e **7 dias** para as demais. O
-`air_status IS NULL` e o `genres IS NULL` são backfill de coluna: cada série entra uma vez e sai.
-Série apagada do TMDB (`tmdb_missing_at`) fica fora dos dois, porque para ela não há saída — ver §2.9.
+`air_status IS NULL`, o `genres IS NULL` e o `watch_providers IS NULL` são backfill de coluna: cada
+série entra uma vez e sai. Série apagada do TMDB (`tmdb_missing_at`) fica fora deles, porque para
+ela não há saída — ver §2.9.
 
 **Como roda:** lotes de **10 em paralelo**, 1 requisição TMDB (`/tv/:id`, com
-`append_to_response=external_ids` para trazer o `imdb_id`) por série. O teto existe
+`append_to_response=external_ids,watch/providers` para trazer o `imdb_id` e onde assistir) por
+série, **sem cache** (ver §2.3). O teto existe
 porque o TMDB não tem endpoint em lote e há momentos em que a biblioteca inteira fica stale de uma
 vez — foi exatamente o que o `air_status IS NULL` provocou quando foi adicionado.
 
 **O que grava:** `title`, `poster_image`, `first_air_date`, `seasons`, `episodes`, `series_status`,
-`air_status`, `next_airing_episode`, `season_list`, `genres`, `imdb_id`, `synced_at` — e zera
-`tmdb_missing_at`.
+`air_status`, `next_airing_episode`, `season_list`, `genres`, `watch_providers`, `imdb_id`,
+`synced_at` — e zera `tmdb_missing_at`.
 
 `season_list` é atualizado a cada refresh, então **temporada nova aparece sozinha**. O
 `season_states` (seu status/nota por temporada) nunca é tocado.
@@ -129,7 +133,7 @@ episódio).
 ```
 status != 'dropped' AND (
   synced_at IS NULL
-  OR (tmdb_missing_at IS NULL AND genres IS NULL)
+  OR (tmdb_missing_at IS NULL AND (genres IS NULL OR watch_providers IS NULL))
   OR (movie_status  = 'UPCOMING' AND synced_at < agora - 12h)
   OR (movie_status != 'UPCOMING' AND synced_at < agora - 7 dias)
 )
@@ -140,12 +144,22 @@ LIMIT 100
 Filme não tem episódio para acompanhar: o que envelhece é a **data de lançamento** (adiamento),
 o título e a capa. Por isso o TTL curto vale só para quem ainda não lançou.
 
-**Como roda:** lotes de **10 em paralelo**, 1 requisição TMDB por filme, com teto de **100 por
+**Como roda:** lotes de **10 em paralelo**, 1 requisição TMDB por filme (`/movie/:id`, com
+`append_to_response=watch/providers`), com teto de **100 por
 execução**. O teto espalha o primeiro backfill: uma biblioteca de 500 filmes leva ~2h30 (100 a cada
 30 min) para completar a primeira volta. Depois disso o volume por execução cai para quase nada.
 
+**Passa sem cache**, como os livros (§2.5), e o mesmo vale para séries: o `watch/providers` traz as
+ofertas de **todos os países** (dezenas de KB por título), e o cache em memória nunca despeja (§9.3)
+— cada item da biblioteca ficaria residente nele. De quebra o refresh deixa de gravar resposta de até
+1 h atrás (§9.2).
+
 **O que grava:** `title`, `poster_image`, `release_date`, `runtime`, `movie_status`, `genres`,
-`imdb_id`, `synced_at` — e zera `tmdb_missing_at`.
+`watch_providers`, `imdb_id`, `synced_at` — e zera `tmdb_missing_at`.
+
+`watch_providers` é o mesmo "onde assistir" do drawer: só assinatura (`flatrate`) no Brasil, no
+formato `[{name, logo}]` (`services/tmdbWatchProviders.ts`, usado pelo detalhe e pelos dois sync).
+Alimenta o logo no card e o filtro "Onde assistir" da biblioteca.
 
 **O que notifica:** nada. Aviso de lançamento é do job das 09:00 (§4). Filme apagado do TMDB tem
 tratamento próprio — ver §2.9.
@@ -154,7 +168,8 @@ tratamento próprio — ver §2.9.
 
 `services/releaseLibrarySyncService.ts` · API: IGDB
 
-**Quem entra:** `findStaleGames(12, 168)` — mesma lógica dos filmes, **sem teto por execução**.
+**Quem entra:** `findStaleGames(12, 168)` — mesma lógica dos filmes, **sem teto por execução**; o
+backfill de coluna é `genres IS NULL OR platforms IS NULL`.
 
 **Como roda:** lotes de 200 ids, **um lote por consulta** (`where id = (...)`). A IGDB aceita
 consulta em lote, então a biblioteca inteira cabe em poucas requisições e não precisa de
@@ -162,7 +177,9 @@ fatiamento por execução.
 
 Jogo que não voltar na resposta (removido da IGDB) é pulado — a linha fica como está.
 
-**O que grava:** `title`, `background_image`, `released`, `metacritic`, `game_status`, `synced_at`.
+**O que grava:** `title`, `background_image`, `released`, `metacritic`, `game_status`, `genres`,
+`platforms`, `synced_at`. `platforms` (PC, PS5…, nomes da IGDB) vem no mesmo lote (`platforms.name`
+no `SYNC_FIELDS`) e alimenta o filtro "Plataformas" da biblioteca.
 
 `game_modes` **não** entra aqui: é preenchido na criação, pelo controller. O backfill de boot
 (§5) existe só para as linhas antigas.
@@ -183,7 +200,7 @@ seguinte reescreveria valores idênticos e só bumparia `synced_at` — um no-op
 hora. É a única chamada da Hardcover que passa `cached = false`.
 
 **O que grava:** `title`, `cover_image` (as duas com `COALESCE(NULLIF(...))`), `published_date`,
-`page_count`, `book_status`, `synced_at`.
+`page_count`, `book_status`, `genres`, `synced_at`.
 
 `collection_id`, `series_name` e `series_position` **não** entram aqui: são `readonly` no model e só
 a descoberta de série as escreve. A série em destaque de um livro pode ser outra que não a coleção
@@ -408,6 +425,8 @@ Colunas alimentadas por API externa. As demais (`status`, `score`, `is_cover`,
 | `season_list` (séries) | ✅ | — | ✅ | — |
 | `game_modes` | ✅ | — | — | ✅ |
 | `genres` | — | ✅ | ✅ (`genres IS NULL` entra no `findStale*`) | — |
+| `watch_providers` (filmes/séries) | — | ✅ | ✅ (`watch_providers IS NULL` entra no `findStale*`) | — |
+| `platforms` (jogos) | — | ✅ | ✅ (`platforms IS NULL` entra no `findStale*`) | — |
 | `franchise_id` / `collection_id` | ✅ | — | — | ✅ (`COALESCE`) |
 | `detail_cache` / `detail_cached_at` | — | ✅ (o `GET /:id` grava) | ✅ (`backfillDetailCache`) | — |
 | `series_name` / `series_position` (livros) | — | — | — | ✅ (`COALESCE`) — `readonly` no model |
@@ -482,11 +501,12 @@ O pico previsível é o **primeiro tick depois de adicionar coluna a um `findSta
 inteira fica stale de uma vez. Filmes têm teto de 100 por execução; séries e anime absorvem pelo
 fatiamento; jogos e livros resolvem em poucas consultas em lote.
 
-O `genres IS NULL` (as cinco mídias) amortece esse pico: o `migrate()` preenche `genres` a partir do
-`detail_cache` antes do primeiro tick, sem requisição, e só o que nunca teve detalhe cacheado fica
-stale. A saída é garantida porque todo sync grava array (`[]` = sem gênero). Exceção: jogo/livro que
-sumiu da API não volta no lote e segue `NULL` — revisitado a cada tick, mas dentro de uma consulta
-em lote que já aconteceria.
+O `genres IS NULL` (as cinco mídias), o `watch_providers IS NULL` (filmes/séries) e o
+`platforms IS NULL` (jogos) amortecem esse pico do mesmo jeito: o `migrate()` preenche a coluna a
+partir do `detail_cache` antes do primeiro tick, sem requisição, e só o que nunca teve detalhe
+cacheado fica stale. A saída é garantida porque todo sync grava array (`[]` = sem gênero, sem
+assinatura no BR, sem plataforma conhecida). Exceção: jogo/livro que sumiu da API não volta no lote
+e segue `NULL` — revisitado a cada tick, mas dentro de uma consulta em lote que já aconteceria.
 
 ---
 
@@ -501,10 +521,11 @@ Levantadas em revisão e **ainda não corrigidas**. Em ordem de impacto:
 
 2. **Os jobs leem pelo cache de 1 h da interface.** Conceitualmente errado: um refresh de fundo
    existe para buscar dado fresco e pode acabar gravando resposta de até 1 h atrás carimbando
-   `synced_at = NOW()`. Hoje quase não morde — séries, filmes e jogos têm TTL de 12 h, bem acima
-   do cache. O apertado é **anime**, cujo TTL de 1 h coincide com o do cache. Falta um
-   `skipCache` no caminho dos jobs. **Livros já são a exceção**: o `queryHardcover` tem o parâmetro
-   `cached`, e o `fetchBooksSyncData` passa `false` — é o modelo do que fazer nas outras.
+   `synced_at = NOW()`. Hoje quase não morde — jogos têm TTL de 12 h, bem acima do cache. O
+   apertado é **anime**, cujo TTL de 1 h coincide com o do cache. Falta um `skipCache` no caminho
+   de anime e jogos. **Livros, filmes e séries já são a exceção**: `queryHardcover` e `queryTmdb`
+   têm o parâmetro `cached`, e `fetchBooksSyncData`, `fetchMovieSyncData` e `fetchSeriesSyncData`
+   passam `false` — é o modelo do que fazer nas outras.
 
 3. **O cache nunca despeja nada.** Entrada expirada só sai se alguém pedir aquela chave de novo
    (`cacheGet`). Quem alimenta o crescimento é a busca do catálogo: com debounce, digitar "naruto"

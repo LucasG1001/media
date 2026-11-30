@@ -28,6 +28,7 @@ import { filterGroupsBySearch } from "../../utils/filterGroupsBySearch";
 import { sortGroupsByAvgScore, sortGroupsByMemberDate } from "../../utils/sortGroups";
 import { lastAccessTimeOf } from "../../utils/lastAccess";
 import { ANIME_GENRE_LABELS, buildGenreOptions, hasAllGenres, sameGenres, toggleGenre } from "../../utils/genreFacets";
+import { animePlatforms, buildPlatformOptions, hasAnyPlatform } from "../../utils/platformFacets";
 import styles from "./AnimePage.module.css";
 import { useOfflineTab } from "../../hooks/useOfflineTab";
 
@@ -54,6 +55,7 @@ export function AnimePage() {
   const [selectedAnimeForModal, setSelectedAnimeForModal] = useState<AnimeCard | null>(null);
   const [libraryFilter, setLibraryFilter] = useState<LibraryStatus[]>([]);
   const [airingFilter, setAiringFilter] = useState<string[]>([]);
+  const [platformFilter, setPlatformFilter] = useState<string[]>([]);
   const [genreFilter, setGenreFilter] = useState<string[]>([]);
   const sort = useSingleSort("release");
   const [selectedSeasonObj, setSelectedSeasonObj] = useState(getCurrentRealSeason());
@@ -161,19 +163,28 @@ export function AnimePage() {
       prev.includes(status) ? prev.filter((s) => s !== status) : [...prev, status]
     );
 
-  const { franchiseGroups, genreOptions } = useMemo(() => {
-    const hasFilter = libraryFilter.length > 0 || airingFilter.length > 0 || genreFilter.length > 0;
+  const { franchiseGroups, genreOptions, platformOptions } = useMemo(() => {
+    const hasFilter =
+      libraryFilter.length > 0 || airingFilter.length > 0 || platformFilter.length > 0 || genreFilter.length > 0;
     const matchesOthers = (m: LibraryEntry) =>
       (libraryFilter.length === 0 || libraryFilter.includes(m.status as LibraryStatus)) &&
       (airingFilter.length === 0 || (m.animeStatus != null && airingFilter.includes(m.animeStatus)));
+    const platformsOf = (m: LibraryEntry) => animePlatforms(m.streamingLinks);
+    const platformOk = (m: LibraryEntry) => hasAnyPlatform(platformsOf(m), platformFilter);
+    const genreOk = (m: LibraryEntry) => hasAllGenres(m.genres, genreFilter);
     const memberFilter = hasFilter
-      ? (m: LibraryEntry) => matchesOthers(m) && hasAllGenres(m.genres, genreFilter)
+      ? (m: LibraryEntry) => matchesOthers(m) && platformOk(m) && genreOk(m)
       : undefined;
     const genreOptions = buildGenreOptions(
-      libraryEntries.filter(matchesOthers),
+      libraryEntries.filter((m) => matchesOthers(m) && platformOk(m)),
       genreFilter,
       (m) => m.genres,
       ANIME_GENRE_LABELS
+    );
+    const platformOptions = buildPlatformOptions(
+      libraryEntries.filter((m) => matchesOthers(m) && genreOk(m)),
+      platformFilter,
+      platformsOf
     );
     let groups = buildFranchiseGroups(libraryEntries, memberFilter);
     if (!hasFilter) {
@@ -185,8 +196,8 @@ export function AnimePage() {
         : sort.field === "score"
         ? sortGroupsByAvgScore(groups, sort.dir)
         : sortGroupsByMemberDate(groups, seasonYearOf, sort.dir);
-    return { franchiseGroups: filterGroupsBySearch(groups, librarySearch), genreOptions };
-  }, [libraryEntries, libraryFilter, airingFilter, genreFilter, sort.field, sort.dir, librarySearch]);
+    return { franchiseGroups: filterGroupsBySearch(groups, librarySearch), genreOptions, platformOptions };
+  }, [libraryEntries, libraryFilter, airingFilter, platformFilter, genreFilter, sort.field, sort.dir, librarySearch]);
 
   // Visão de detalhe (palco + lista de coleções). Sem item para mostrar
   // (biblioteca vazia, carregando) `entry` vem vazio e a página cai na grade,
@@ -198,7 +209,7 @@ export function AnimePage() {
 
   const gridKey =
     activeTab === "library"
-      ? `library-${libraryFilter.join(",")}-${airingFilter.join(",")}-${genreFilter.join(",")}-${sort.field}-${sort.dir}-${librarySearch}`
+      ? `library-${libraryFilter.join(",")}-${airingFilter.join(",")}-${platformFilter.join(",")}-${genreFilter.join(",")}-${sort.field}-${sort.dir}-${librarySearch}`
       : activeTab === "seasons"
       ? `seasons-${selectedSeasonObj.season}-${selectedSeasonObj.year}`
       : activeTab === "search"
@@ -244,6 +255,13 @@ export function AnimePage() {
           onToggle: toggleAiringFilter,
         },
         {
+          key: "platforms",
+          title: "Onde assistir",
+          options: platformOptions,
+          selected: platformFilter,
+          onToggle: (v) => setPlatformFilter((prev) => toggleGenre(prev, v)),
+        },
+        {
           key: "genres",
           title: "Gêneros",
           options: genreOptions,
@@ -254,6 +272,7 @@ export function AnimePage() {
       onClearFilters={() => {
         setLibraryFilter([]);
         setAiringFilter([]);
+        setPlatformFilter([]);
         setGenreFilter([]);
       }}
       sort={{

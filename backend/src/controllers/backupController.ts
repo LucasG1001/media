@@ -10,6 +10,7 @@ import { bookLibraryModel } from "../models/bookLibraryModel.js";
 import { youtubeLibraryModel } from "../models/youtubeLibraryModel.js";
 import * as youtubePlaylistModel from "../models/youtubePlaylistModel.js";
 import { youtubeRowsFromBackup, youtubePlaylistsFromBackup } from "../lib/backupLegacy.js";
+import { jsonParam } from "../lib/jsonParam.js";
 import { notifyError } from "../services/notifyService.js";
 
 interface ColumnSpec {
@@ -66,6 +67,7 @@ const TABLES: TableSpec[] = [
       { column: "runtime", get: (e) => e.runtime ?? null },
       { column: "movie_status", get: (e) => e.movieStatus ?? "RELEASED" },
       { column: "genres", get: (e) => e.genres ?? null },
+      { column: "watch_providers", get: (e) => e.watchProviders ?? null, json: true },
       { column: "collection_id", get: (e) => e.collectionId ?? null },
       { column: "watched_at", get: (e) => e.watchedAt ?? null },
       { column: "last_access_at", get: (e) => e.lastAccessAt ?? null },
@@ -91,6 +93,7 @@ const TABLES: TableSpec[] = [
       { column: "series_status", get: (e) => e.seriesStatus ?? "RELEASED" },
       { column: "air_status", get: (e) => e.airStatus ?? null },
       { column: "genres", get: (e) => e.genres ?? null },
+      { column: "watch_providers", get: (e) => e.watchProviders ?? null, json: true },
       { column: "next_airing_episode", get: (e) => e.nextAiringEpisode ?? null, json: true },
       { column: "last_aired_episode", get: (e) => e.lastAiredEpisode ?? null, json: true },
       { column: "synced_at", get: (e) => e.syncedAt ?? null },
@@ -121,6 +124,7 @@ const TABLES: TableSpec[] = [
       { column: "collection_id", get: (e) => e.collectionId ?? null },
       { column: "game_modes", get: (e) => e.gameModes ?? null },
       { column: "genres", get: (e) => e.genres ?? null },
+      { column: "platforms", get: (e) => e.platforms ?? null },
       { column: "finished_at", get: (e) => e.finishedAt ?? null },
       { column: "last_access_at", get: (e) => e.lastAccessAt ?? null },
       { column: "synced_at", get: (e) => e.syncedAt ?? null },
@@ -258,7 +262,7 @@ async function upsertRows(client: PoolClient, spec: TableSpec, rows: Record<stri
   for (const row of rows) {
     const values = spec.columns.map((c) => {
       const value = c.get(row);
-      return c.json ? JSON.stringify(value ?? null) : value;
+      return c.json ? jsonParam(value) : value;
     });
     const placeholders = values.map((_, i) => `$${i + 1}`).join(", ");
     await client.query(

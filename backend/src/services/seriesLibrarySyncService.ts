@@ -79,6 +79,7 @@ async function refreshSeries(entry: SeriesLibraryEntry): Promise<void> {
     seasonList: fresh.seasonList,
     genres: fresh.genres,
     imdbId: fresh.imdbId,
+    watchProviders: fresh.watchProviders,
   });
 }
 

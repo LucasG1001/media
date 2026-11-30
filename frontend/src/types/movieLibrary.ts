@@ -1,7 +1,11 @@
+import type { WatchProvider } from "./movie";
+
 export type MovieLibraryStatus = "plan_to_watch" | "watched" | "rewatching" | "dropped";
 
 export interface MovieLibraryEntry {
   genres?: string[] | null;
+  // Onde assistir (TMDB, BR, só assinatura); null = ainda não sincronizado.
+  watchProviders?: WatchProvider[] | null;
   id: string;
   tmdbId: number;
   title: string;
@@ -35,6 +39,7 @@ export interface CreateMovieLibraryEntry {
 
 export interface UpdateMovieLibraryEntry {
   genres?: string[] | null;
+  watchProviders?: WatchProvider[] | null;
   title?: string;
   posterImage?: string | null;
   status?: MovieLibraryStatus;

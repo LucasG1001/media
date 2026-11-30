@@ -12,6 +12,8 @@ export interface MovieCard {
   voteAverage: number | null;
   overview: string | null;
   movieStatus: string;
+  // Só no card da biblioteca: as listagens do TMDB não trazem provedor.
+  watchProviders?: WatchProvider[];
 }
 
 export interface MovieDetail extends MovieCard {

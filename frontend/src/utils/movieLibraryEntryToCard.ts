@@ -11,5 +11,6 @@ export function movieLibraryEntryToCard(entry: MovieLibraryEntry): MovieCard {
     voteAverage: null,
     overview: null,
     movieStatus: entry.movieStatus || "RELEASED",
+    watchProviders: entry.watchProviders ?? [],
   };
 }

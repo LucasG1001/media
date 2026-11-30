@@ -27,6 +27,7 @@ import { filterGroupsBySearch } from "../../utils/filterGroupsBySearch";
 import { sortGroupsByAvgScore, sortGroupsByMemberDate } from "../../utils/sortGroups";
 import { lastAccessTimeOf } from "../../utils/lastAccess";
 import { buildGenreOptions, hasAllGenres, sameGenres, toggleGenre } from "../../utils/genreFacets";
+import { buildPlatformOptions, hasAnyPlatform, providerNames, sameProviders } from "../../utils/platformFacets";
 import styles from "./MoviesPage.module.css";
 import { useOfflineTab } from "../../hooks/useOfflineTab";
 
@@ -52,6 +53,7 @@ export function MoviesPage() {
   const [selectedMovieForModal, setSelectedMovieForModal] = useState<MovieCard | null>(null);
   const [libraryFilter, setLibraryFilter] = useState<MovieLibraryStatus[]>([]);
   const [releaseFilter, setReleaseFilter] = useState<string[]>([]);
+  const [platformFilter, setPlatformFilter] = useState<string[]>([]);
   const [genreFilter, setGenreFilter] = useState<string[]>([]);
   const sort = useSingleSort("release");
   const [selectedYear, setSelectedYear] = useState(getCurrentYear());
@@ -132,7 +134,8 @@ export function MoviesPage() {
         entry.releaseDate !== movieDetail.releaseDate ||
         entry.title !== movieDetail.title ||
         entry.posterImage !== movieDetail.posterImage ||
-        !sameGenres(entry.genres, movieDetail.genres);
+        !sameGenres(entry.genres, movieDetail.genres) ||
+        !sameProviders(entry.watchProviders, movieDetail.watchProviders);
 
       if (needsUpdate) {
         updateEntry(entry.id, {
@@ -142,6 +145,7 @@ export function MoviesPage() {
           releaseDate: movieDetail.releaseDate,
           movieStatus: movieDetail.movieStatus,
           genres: movieDetail.genres,
+          watchProviders: movieDetail.watchProviders,
         });
       }
     }
@@ -157,21 +161,30 @@ export function MoviesPage() {
       prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]
     );
 
-  const { collectionGroups, genreOptions } = useMemo(() => {
-    const hasFilter = libraryFilter.length > 0 || releaseFilter.length > 0 || genreFilter.length > 0;
-    // Multi-seleção: OU dentro de cada grupo (gênero é E, facetado), E entre status e lançamento.
+  const { collectionGroups, genreOptions, platformOptions } = useMemo(() => {
+    const hasFilter =
+      libraryFilter.length > 0 || releaseFilter.length > 0 || platformFilter.length > 0 || genreFilter.length > 0;
+    // Multi-seleção: OU dentro de cada grupo (gênero é E, facetado), E entre os grupos.
     const matchesOthers = (m: MovieLibraryEntry) => {
       const statusOk = libraryFilter.length === 0 || libraryFilter.includes(m.status as MovieLibraryStatus);
       const releaseOk = releaseFilter.length === 0 || releaseFilter.includes(m.movieStatus);
       return statusOk && releaseOk;
     };
+    const platformsOf = (m: MovieLibraryEntry) => providerNames(m.watchProviders);
+    const platformOk = (m: MovieLibraryEntry) => hasAnyPlatform(platformsOf(m), platformFilter);
+    const genreOk = (m: MovieLibraryEntry) => hasAllGenres(m.genres, genreFilter);
     const memberFilter = hasFilter
-      ? (m: MovieLibraryEntry) => matchesOthers(m) && hasAllGenres(m.genres, genreFilter)
+      ? (m: MovieLibraryEntry) => matchesOthers(m) && platformOk(m) && genreOk(m)
       : undefined;
     const genreOptions = buildGenreOptions(
-      libraryEntries.filter(matchesOthers),
+      libraryEntries.filter((m) => matchesOthers(m) && platformOk(m)),
       genreFilter,
       (m) => m.genres
+    );
+    const platformOptions = buildPlatformOptions(
+      libraryEntries.filter((m) => matchesOthers(m) && genreOk(m)),
+      platformFilter,
+      platformsOf
     );
     let groups = buildMovieCollectionGroups(libraryEntries, memberFilter);
     if (!hasFilter) {
@@ -183,8 +196,8 @@ export function MoviesPage() {
         : sort.field === "score"
         ? sortGroupsByAvgScore(groups, sort.dir)
         : sortGroupsByMemberDate(groups, releaseTimeOf, sort.dir);
-    return { collectionGroups: filterGroupsBySearch(groups, librarySearch), genreOptions };
-  }, [libraryEntries, libraryFilter, genreFilter, releaseFilter, sort.field, sort.dir, librarySearch]);
+    return { collectionGroups: filterGroupsBySearch(groups, librarySearch), genreOptions, platformOptions };
+  }, [libraryEntries, libraryFilter, genreFilter, releaseFilter, platformFilter, sort.field, sort.dir, librarySearch]);
 
   // Visão de detalhe (palco + lista de coleções). Sem item para mostrar
   // (biblioteca vazia, carregando) `entry` vem vazio e a página cai na grade,
@@ -196,7 +209,7 @@ export function MoviesPage() {
 
   const gridKey =
     activeTab === "library"
-      ? `library-${libraryFilter.join(",")}-${releaseFilter.join(",")}-${genreFilter.join(",")}-${sort.field}-${sort.dir}-${librarySearch}`
+      ? `library-${libraryFilter.join(",")}-${releaseFilter.join(",")}-${platformFilter.join(",")}-${genreFilter.join(",")}-${sort.field}-${sort.dir}-${librarySearch}`
       : activeTab === "search"
       ? `search-${debouncedSearch}`
       : activeTab === "popular"
@@ -240,6 +253,13 @@ export function MoviesPage() {
           onToggle: toggleReleaseFilter,
         },
         {
+          key: "platforms",
+          title: "Onde assistir",
+          options: platformOptions,
+          selected: platformFilter,
+          onToggle: (v) => setPlatformFilter((prev) => toggleGenre(prev, v)),
+        },
+        {
           key: "genres",
           title: "Gêneros",
           options: genreOptions,
@@ -250,6 +270,7 @@ export function MoviesPage() {
       onClearFilters={() => {
         setLibraryFilter([]);
         setReleaseFilter([]);
+        setPlatformFilter([]);
         setGenreFilter([]);
       }}
       sort={{

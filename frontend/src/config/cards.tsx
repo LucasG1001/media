@@ -1,5 +1,6 @@
+import type { ReactNode } from "react";
 import type { AnimeCard } from "../types/anime";
-import type { MovieCard } from "../types/movie";
+import type { MovieCard, WatchProvider } from "../types/movie";
 import type { SeriesCard } from "../types/series";
 import type { BookCard } from "../types/book";
 import type { GameCard } from "../types/game";
@@ -8,6 +9,24 @@ import type { MediaCardConfig } from "../components/MediaCard/MediaCard";
 import { StoreGlyph } from "../components/MediaCard/StoreIcons";
 import cardStyles from "../components/MediaCard/MediaCard.module.css";
 import { CoverImage } from "../components/CoverImage/CoverImage";
+import { providerKey, uniqueProviders } from "../utils/platformFacets";
+
+const MAX_CARD_PROVIDERS = 3;
+
+// Onde assistir no card de filmes e séries, no mesmo visual dos ícones de streaming do
+// anime. Só existe na biblioteca: as listagens do catálogo do TMDB não trazem provedor.
+function providerIcons(providers: WatchProvider[] | null | undefined): ReactNode {
+  const shown = uniqueProviders(providers ?? []).slice(0, MAX_CARD_PROVIDERS);
+  if (shown.length === 0) return null;
+  return (
+    <div className={cardStyles.streamingIcons}>
+      {shown.map((p) => {
+        const name = providerKey(p.name);
+        return <CoverImage key={name} className={cardStyles.streamingIcon} src={p.logo} alt={name} title={name} />;
+      })}
+    </div>
+  );
+}
 
 function scoreColorFn(high: number, mid: number): (score: number) => string {
   return (score) => {
@@ -89,6 +108,7 @@ export const movieCardConfig: MediaCardConfig<MovieCard> = {
   renderMeta: (m) => (
     <div className={cardStyles.meta}>
       <span className={cardStyles.year}>{m.releaseDate ? m.releaseDate.slice(0, 4) : "—"}</span>
+      {providerIcons(m.watchProviders)}
     </div>
   ),
 };
@@ -127,6 +147,7 @@ export const seasonCardConfig: MediaCardConfig<SeasonMember> = {
       <span className={cardStyles.year}>
         {m.episodeCount != null ? `${m.episodeCount} ep${m.episodeCount === 1 ? "" : "s"}` : m.airDate ? m.airDate.slice(0, 4) : "—"}
       </span>
+      {providerIcons(m.watchProviders)}
     </div>
   ),
 };

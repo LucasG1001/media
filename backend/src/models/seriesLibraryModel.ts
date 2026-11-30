@@ -11,6 +11,7 @@ import type {
   SeriesSeasonMeta,
   SeriesSeasonState,
 } from "../types/seriesLibrary.js";
+import type { WatchProvider } from "../types/series.js";
 
 export const seriesLibraryModel = createLibraryModel<SeriesLibraryEntry, CreateSeriesLibraryEntry, UpdateSeriesLibraryEntry>({
   table: "series_library",
@@ -37,6 +38,7 @@ export const seriesLibraryModel = createLibraryModel<SeriesLibraryEntry, CreateS
     { column: "season_states", field: "seasonStates", default: null, readonly: true },
     { column: "cover_season", field: "coverSeason", default: null, readonly: true },
     { column: "genres", field: "genres", default: null },
+    { column: "watch_providers", field: "watchProviders", default: null, json: true },
   ],
   statusField: "status",
   completion: { column: "watched_at", field: "watchedAt", whenStatus: "watched", rewatchStatus: "rewatching" },
@@ -69,6 +71,7 @@ function toSeriesEntry(row: SeriesLibraryRow): SeriesLibraryEntry {
     seasonStates: row.season_states,
     coverSeason: row.cover_season,
     genres: row.genres,
+    watchProviders: row.watch_providers,
     watchedAt: row.watched_at,
     lastAccessAt: row.last_access_at,
     createdAt: row.created_at,
@@ -76,8 +79,8 @@ function toSeriesEntry(row: SeriesLibraryRow): SeriesLibraryEntry {
   };
 }
 
-// Série que sumiu do TMDB (tmdb_missing_at) sai dos backfills de air_status e
-// genres, que para ela não têm saída, e volta só pelo TTL.
+// Série que sumiu do TMDB (tmdb_missing_at) sai dos backfills de air_status,
+// genres e watch_providers, que para ela não têm saída, e volta só pelo TTL.
 export async function findStaleSeries(
   ongoingTtlHours: number,
   endedTtlHours: number
@@ -87,7 +90,7 @@ export async function findStaleSeries(
      WHERE status != 'dropped'
        AND (
          synced_at IS NULL
-         OR (tmdb_missing_at IS NULL AND (air_status IS NULL OR genres IS NULL))
+         OR (tmdb_missing_at IS NULL AND (air_status IS NULL OR genres IS NULL OR watch_providers IS NULL))
          OR (next_airing_episode IS NOT NULL AND synced_at < NOW() - ($1 || ' hours')::interval)
          OR (next_airing_episode IS NULL AND synced_at < NOW() - ($2 || ' hours')::interval)
        )`,
@@ -127,6 +130,7 @@ export interface SeriesSyncData {
   seasonList: SeriesSeasonMeta[];
   genres: string[];
   imdbId: string | null;
+  watchProviders: WatchProvider[];
 }
 
 // Título/pôster usam COALESCE(NULLIF(...)): o TMDB em pt-BR às vezes devolve
@@ -146,6 +150,7 @@ export async function updateSeriesSyncData(tmdbId: number, data: SeriesSyncData)
          last_aired_episode = COALESCE($11::jsonb, last_aired_episode),
          genres = $12,
          imdb_id = COALESCE($13, imdb_id),
+         watch_providers = $14,
          tmdb_missing_at = NULL,
          synced_at = NOW()
      WHERE tmdb_id = $1`,
@@ -163,6 +168,7 @@ export async function updateSeriesSyncData(tmdbId: number, data: SeriesSyncData)
       data.lastAiredEpisode ? JSON.stringify(data.lastAiredEpisode) : null,
       data.genres,
       data.imdbId ?? null,
+      JSON.stringify(data.watchProviders),
     ]
   );
 }

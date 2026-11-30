@@ -60,9 +60,9 @@ async function downloadMissing(referenced: string[]): Promise<void> {
   }
 }
 
-// Banner, screenshot, still de episódio e ícone de streaming são cacheados sob
-// demanda e nunca aparecem em findReferencedImageUrls. A janela de last_hit_at é
-// o que impede o prune de apagar exatamente esses.
+// Banner, screenshot, still de episódio, ícone de streaming e logo de provedor são
+// cacheados sob demanda e nunca aparecem em findReferencedImageUrls. A janela de
+// last_hit_at é o que impede o prune de apagar exatamente esses.
 async function pruneUnreferenced(referencedHashes: Set<string>): Promise<void> {
   const stale = await findStaleImageCache(PRUNE_UNUSED_DAYS);
   const orphans = stale.filter((entry) => !referencedHashes.has(entry.urlHash));

@@ -1,5 +1,6 @@
 import { pool } from "../database/connection.js";
 import { completedOnInsertSql, completionUpdateSql, lastAccessUpdateSql } from "./completionSql.js";
+import { jsonParam } from "./jsonParam.js";
 
 export interface FieldSpec {
   column: string;
@@ -7,6 +8,11 @@ export interface FieldSpec {
   default?: unknown;
   numeric?: boolean;
   readonly?: boolean;
+  json?: boolean;
+}
+
+function toParam(f: FieldSpec, value: unknown): unknown {
+  return f.json ? jsonParam(value) : value;
 }
 
 export interface LibraryModelConfig {
@@ -80,7 +86,7 @@ export function createLibraryModel<TEntry, TCreate, TUpdate>(
       data[externalId.field],
       ...insertable.map((f) => {
         const value = data[f.field];
-        return value === undefined ? f.default ?? null : value;
+        return toParam(f, value === undefined ? f.default ?? null : value);
       }),
     ];
     const placeholders = values.map((_, i) => `$${i + 1}`);
@@ -121,7 +127,7 @@ export function createLibraryModel<TEntry, TCreate, TUpdate>(
         );
       } else {
         sets.push(`${f.column} = $${index++}`);
-        values.push(patch[f.field]);
+        values.push(toParam(f, patch[f.field]));
       }
     }
 

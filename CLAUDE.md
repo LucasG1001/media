@@ -98,7 +98,8 @@ Padrão em camadas por domínio: `types/` → `models/` (pg puro, mapper snake�
     de 12 h para `UPCOMING` (pega adiamento de data) e 7 dias para `RELEASED`. Filmes vão 1 requisição
     por item (o TMDB não tem lote) e por isso têm teto por execução; jogos vão em lote na IGDB e
     livros em lote na Hardcover (`id: {_in: [...]}`) — o de livros passa **sem cache** (o conjunto de
-    ids é determinístico, então o cache de 1 h faria o tick seguinte só bumpar `synced_at`).
+    ids é determinístico, então o cache de 1 h faria o tick seguinte só bumpar `synced_at`), e o de
+    filmes/séries também (o `watch/providers` traz todos os países e o cache em memória não despeja).
   - **`youtubeLibrarySyncService.ts`** — refresh do YouTube, músicas e vídeos (visualizações,
     título, miniatura): TTL de 24 h, lotes de 50 no `videos.list`, também sem cache.
   - **`releaseNotifyService.ts`** — avisa lançamentos de filmes/jogos/livros.
@@ -226,12 +227,17 @@ model**: só `bulkUpsertBooks` (descoberta de série) as escreve, porque a séri
 livro pode ser outra que não a coleção em que ele está — drawer e job de refresh gravando-as
 embaralhariam a ordem. `youtube_library` tem `kind` (`TEXT NOT NULL DEFAULT 'video'`; `'music'` |
 `'video'` — a aba em que o item aparece; ver `docs/frontend-youtube.md`). Colunas JSONB são
-escritas com `JSON.stringify` explícito (ver `seriesLibraryModel`); `TEXT[]` vai como **array JS
-direto** (ver `game_modes`).
+escritas com `JSON.stringify` explícito (ver `seriesLibraryModel`; pela factory e no backup, `json:
+true`, que passa por `lib/jsonParam` — nulo segue `NULL` do SQL, não o JSON `'null'`, senão escapa do
+`IS NULL` dos `findStale*`/backfills); `TEXT[]` vai como **array JS direto** (ver `game_modes`).
 
 **`genres`** (`TEXT[]`, nas cinco mídias com catálogo; `NULL` = nunca buscado, `[]` = sem gênero) — gravado
 pelo drawer e pelos jobs de refresh (`genres IS NULL` entra no `findStale*`); alimenta o filtro
-facetado de Gêneros da biblioteca (ver `docs/frontend-colecoes.md`).
+facetado de Gêneros da biblioteca (ver `docs/frontend-colecoes.md`). **`watch_providers`** (`JSONB`
+`[{name, logo}]`, filmes/séries: TMDB, BR, só assinatura) e **`platforms`** (`TEXT[]`, jogos: IGDB)
+seguem o mesmo contrato (mesma semântica de `NULL`/`[]`, mesmos escritores, backfill do
+`detail_cache` no `migrate()`) e alimentam o filtro Onde assistir/Plataformas — anime usa o
+`streaming_links` que já existia — e o logo no card de filmes/séries.
 
 **`imdb_id`** (`TEXT`) + **`tmdb_missing_at`** (`TIMESTAMPTZ`), só em `movie_library` e
 `series_library`, `readonly` no model — o TMDB apaga ids sem redirecionar. O refresh trata o 404 à

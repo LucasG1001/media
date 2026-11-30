@@ -27,6 +27,7 @@ import { filterGroupsBySearch } from "../../utils/filterGroupsBySearch";
 import { sortGroupsByAvgScore, sortGroupsByMemberDate } from "../../utils/sortGroups";
 import { lastAccessTimeOf } from "../../utils/lastAccess";
 import { GAME_GENRE_LABELS, buildGenreOptions, hasAllGenres, sameGenres, toggleGenre } from "../../utils/genreFacets";
+import { GAME_PLATFORM_LABELS, buildPlatformOptions, hasAnyPlatform } from "../../utils/platformFacets";
 import styles from "./GamesPage.module.css";
 import { useOfflineTab } from "../../hooks/useOfflineTab";
 
@@ -54,6 +55,7 @@ export function GamesPage() {
   const [libraryFilter, setLibraryFilter] = useState<GameLibraryStatus[]>([]);
   const [modeFilter, setModeFilter] = useState<GameMode[]>([]);
   const [releaseFilter, setReleaseFilter] = useState<string[]>([]);
+  const [platformFilter, setPlatformFilter] = useState<string[]>([]);
   const [genreFilter, setGenreFilter] = useState<string[]>([]);
   const sort = useSingleSort("release");
   const [selectedYear, setSelectedYear] = useState(getCurrentYear());
@@ -135,7 +137,8 @@ export function GamesPage() {
         entry.released !== gameDetail.released ||
         entry.title !== gameDetail.title ||
         entry.backgroundImage !== gameDetail.backgroundImage ||
-        !sameGenres(entry.genres, gameDetail.genres);
+        !sameGenres(entry.genres, gameDetail.genres) ||
+        !sameGenres(entry.platforms, gameDetail.platforms);
 
       if (needsUpdate) {
         updateEntry(entry.id, {
@@ -145,6 +148,7 @@ export function GamesPage() {
           metacritic: gameDetail.metacritic,
           gameStatus: gameDetail.gameStatus,
           genres: gameDetail.genres,
+          platforms: gameDetail.platforms,
         });
       }
     }
@@ -165,9 +169,14 @@ export function GamesPage() {
       prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]
     );
 
-  const { collectionGroups, genreOptions } = useMemo(() => {
-    const hasFilter = libraryFilter.length > 0 || modeFilter.length > 0 || releaseFilter.length > 0 || genreFilter.length > 0;
-    // Multi-seleção: OU dentro de cada grupo (gênero é E, facetado), E entre status, lançamento e modos.
+  const { collectionGroups, genreOptions, platformOptions } = useMemo(() => {
+    const hasFilter =
+      libraryFilter.length > 0 ||
+      modeFilter.length > 0 ||
+      releaseFilter.length > 0 ||
+      platformFilter.length > 0 ||
+      genreFilter.length > 0;
+    // Multi-seleção: OU dentro de cada grupo (gênero é E, facetado), E entre os grupos.
     const matchesOthers = (m: GameLibraryEntry) => {
       const statusOk = libraryFilter.length === 0 || libraryFilter.includes(m.status as GameLibraryStatus);
       const releaseOk = releaseFilter.length === 0 || releaseFilter.includes(m.gameStatus);
@@ -176,14 +185,22 @@ export function GamesPage() {
         (m.gameModes?.some((mode) => modeFilter.includes(mode as GameMode)) ?? false);
       return statusOk && releaseOk && modeOk;
     };
+    const platformOk = (m: GameLibraryEntry) => hasAnyPlatform(m.platforms, platformFilter);
+    const genreOk = (m: GameLibraryEntry) => hasAllGenres(m.genres, genreFilter);
     const memberFilter = hasFilter
-      ? (m: GameLibraryEntry) => matchesOthers(m) && hasAllGenres(m.genres, genreFilter)
+      ? (m: GameLibraryEntry) => matchesOthers(m) && platformOk(m) && genreOk(m)
       : undefined;
     const genreOptions = buildGenreOptions(
-      libraryEntries.filter(matchesOthers),
+      libraryEntries.filter((m) => matchesOthers(m) && platformOk(m)),
       genreFilter,
       (m) => m.genres,
       GAME_GENRE_LABELS
+    );
+    const platformOptions = buildPlatformOptions(
+      libraryEntries.filter((m) => matchesOthers(m) && genreOk(m)),
+      platformFilter,
+      (m) => m.platforms,
+      GAME_PLATFORM_LABELS
     );
     let groups = buildGameCollectionGroups(libraryEntries, memberFilter);
     if (!hasFilter) {
@@ -195,8 +212,8 @@ export function GamesPage() {
         : sort.field === "score"
         ? sortGroupsByAvgScore(groups, sort.dir)
         : sortGroupsByMemberDate(groups, releaseTimeOf, sort.dir);
-    return { collectionGroups: filterGroupsBySearch(groups, librarySearch), genreOptions };
-  }, [libraryEntries, libraryFilter, genreFilter, modeFilter, releaseFilter, sort.field, sort.dir, librarySearch]);
+    return { collectionGroups: filterGroupsBySearch(groups, librarySearch), genreOptions, platformOptions };
+  }, [libraryEntries, libraryFilter, genreFilter, modeFilter, releaseFilter, platformFilter, sort.field, sort.dir, librarySearch]);
 
   // Visão de detalhe (palco + lista de coleções). Sem item para mostrar
   // (biblioteca vazia, carregando) `entry` vem vazio e a página cai na grade,
@@ -208,7 +225,7 @@ export function GamesPage() {
 
   const gridKey =
     activeTab === "library"
-      ? `library-${libraryFilter.join(",")}-${modeFilter.join(",")}-${releaseFilter.join(",")}-${genreFilter.join(",")}-${sort.field}-${sort.dir}-${librarySearch}`
+      ? `library-${libraryFilter.join(",")}-${modeFilter.join(",")}-${releaseFilter.join(",")}-${platformFilter.join(",")}-${genreFilter.join(",")}-${sort.field}-${sort.dir}-${librarySearch}`
       : activeTab === "search"
       ? `search-${debouncedSearch}`
       : activeTab === "popular"
@@ -259,6 +276,14 @@ export function GamesPage() {
           onToggle: (v) => toggleModeFilter(v as GameMode),
         },
         {
+          key: "platforms",
+          // Plural de propósito: "Plataforma" já é o rótulo do gênero platformer.
+          title: "Plataformas",
+          options: platformOptions,
+          selected: platformFilter,
+          onToggle: (v) => setPlatformFilter((prev) => toggleGenre(prev, v)),
+        },
+        {
           key: "genres",
           title: "Gêneros",
           options: genreOptions,
@@ -270,6 +295,7 @@ export function GamesPage() {
         setLibraryFilter([]);
         setModeFilter([]);
         setReleaseFilter([]);
+        setPlatformFilter([]);
         setGenreFilter([]);
       }}
       sort={{

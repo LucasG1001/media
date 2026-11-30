@@ -54,9 +54,9 @@ Roda no fim do `runSyncTick` (boot + cada 30 min), `singleFlight`. Duas metades:
   Concorrência fixa de 6, teto de 300 por execução, `try/catch` por item — as regras do §10 de
   [sincronizacao.md](sincronizacao.md). URL que falhou não é retentada dentro de 24 h.
 - **Prune.** Remove disco + linha do que não é referenciado **e** não tem `last_hit_at` há mais de
-  90 dias. A janela importa: banner, screenshot, still de episódio e ícone de streaming são
-  cacheados sob demanda e **nunca** aparecem em `findReferencedImageUrls` — sem ela o prune apagaria
-  exatamente esses a cada volta.
+  90 dias. A janela importa: banner, screenshot, still de episódio, ícone de streaming e logo de
+  provedor (filmes/séries) são cacheados sob demanda e **nunca** aparecem em
+  `findReferencedImageUrls` — sem ela o prune apagaria exatamente esses a cada volta.
 
 Em produção o diretório é o volume `image_cache` montado em `/data/images` (o `Dockerfile` cria o
 diretório com dono `node` antes do `USER node`, senão o container sobe sem permissão de escrita). Em

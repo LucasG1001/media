@@ -1,4 +1,5 @@
-import { cachedRequest } from "../lib/httpClient.js";
+import { cachedRequest, httpRequest } from "../lib/httpClient.js";
+import { toWatchProviders } from "./tmdbWatchProviders.js";
 import type {
   TmdbMovieListItem,
   TmdbMovieDetail,
@@ -17,7 +18,6 @@ const CACHE_TTL_MS = 60 * 60 * 1000;
 const IMAGE_BASE = "https://image.tmdb.org/t/p";
 const POSTER_SIZE = "w500";
 const BACKDROP_SIZE = "w1280";
-const LOGO_SIZE = "w92";
 
 function buildImage(path: string | null, size: string): string | null {
   return path ? `${IMAGE_BASE}/${size}${path}` : null;
@@ -47,19 +47,13 @@ function toMovieDetail(movie: TmdbMovieDetail): MovieDetail {
     (v) => v.site === "YouTube" && v.type === "Trailer"
   );
 
-  const flatrate = movie["watch/providers"]?.results?.BR?.flatrate ?? [];
-  const watchProviders: WatchProvider[] = flatrate.map((p) => ({
-    name: p.provider_name,
-    logo: buildImage(p.logo_path, LOGO_SIZE),
-  }));
-
   return {
     ...toMovieCard(movie),
     runtime: movie.runtime,
     genres: movie.genres.map((g) => g.name),
     tagline: movie.tagline || null,
     trailerKey: trailer?.key ?? null,
-    watchProviders,
+    watchProviders: toWatchProviders(movie["watch/providers"]),
     voteCount: movie.vote_count,
   };
 }
@@ -73,11 +67,9 @@ function toPageInfo(data: TmdbListResponse): MoviePageInfo {
   };
 }
 
-async function queryTmdb<T>(path: string, params: Record<string, unknown>): Promise<T> {
-  return cachedRequest<T>(
-    { url: `${TMDB_URL}${path}`, params: { api_key: process.env.TMDB_API_KEY, language: "pt-BR", ...params } },
-    CACHE_TTL_MS
-  );
+async function queryTmdb<T>(path: string, params: Record<string, unknown>, cached = true): Promise<T> {
+  const config = { url: `${TMDB_URL}${path}`, params: { api_key: process.env.TMDB_API_KEY, language: "pt-BR", ...params } };
+  return cached ? cachedRequest<T>(config, CACHE_TTL_MS) : httpRequest<T>(config);
 }
 
 export async function fetchPopularMovies(year: number, month: number | undefined, page = 1): Promise<MovieListResult> {
@@ -118,10 +110,14 @@ export interface MovieSyncResult {
   movieStatus: string;
   genres: string[];
   imdbId: string | null;
+  watchProviders: WatchProvider[];
 }
 
+// Sem cache: o refresh existe para buscar dado fresco, e o watch/providers traz
+// todos os países — no cache em memória, que não despeja, cada filme da biblioteca
+// ficaria residente.
 export async function fetchMovieSyncData(id: number): Promise<MovieSyncResult> {
-  const data = await queryTmdb<TmdbMovieDetail>(`/movie/${id}`, {});
+  const data = await queryTmdb<TmdbMovieDetail>(`/movie/${id}`, { append_to_response: "watch/providers" }, false);
   return {
     title: data.title,
     posterImage: buildImage(data.poster_path, POSTER_SIZE),
@@ -130,6 +126,7 @@ export async function fetchMovieSyncData(id: number): Promise<MovieSyncResult> {
     movieStatus: deriveStatus(data.release_date || null),
     genres: (data.genres ?? []).map((g) => g.name),
     imdbId: data.imdb_id || null,
+    watchProviders: toWatchProviders(data["watch/providers"]),
   };
 }
 

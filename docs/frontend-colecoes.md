@@ -36,10 +36,10 @@ existe só nele.
 
 Todos member-level e combinados em **E** entre si, **OU** dentro de cada um (menos Gêneros, abaixo):
 
-- anime = Status + **Exibição** (`animeStatus`, 3 estados) + Gêneros
-- filmes = Status + **Lançamento** (`movieStatus`) + Gêneros
-- séries = Status + **Exibição** + Gêneros
-- jogos = Status + **Lançamento** (`gameStatus`) + Modos de jogo + Gêneros
+- anime = Status + **Exibição** (`animeStatus`, 3 estados) + **Onde assistir** + Gêneros
+- filmes = Status + **Lançamento** (`movieStatus`) + **Onde assistir** + Gêneros
+- séries = Status + **Exibição** + **Onde assistir** + Gêneros
+- jogos = Status + **Lançamento** (`gameStatus`) + Modos de jogo + **Plataformas** + Gêneros
 - livros = Status + **Lançamento** (`bookStatus`) + Gêneros
 - YouTube não entra aqui: a biblioteca dele é a lista ao lado do player, recortada por tipo
   (músicas/vídeos), status, busca e canal (ver `docs/frontend-youtube.md`)
@@ -51,11 +51,27 @@ chega a resultado vazio. Os marcados ficam sempre na lista, para desmarcar. Item
 (ainda não sincronizado) some quando há gênero marcado. Rótulos PT só para AniList/IGDB/Hardcover
 (conjuntos em inglês); o TMDB já vem em pt-BR.
 
+**Onde assistir / Plataformas é OU e facetado** (`utils/platformFacets.ts`): basta o item estar em
+uma das marcadas ("assino Netflix e Prime"). As opções (com contagem) contam os itens que passam nos
+outros grupos — Gêneros inclusive —, mas **não** na própria seleção: sendo união, marcar uma
+plataforma não pode esconder as outras. As de Gêneros, por sua vez, contam só quem passa na
+plataforma. Item com o dado nulo (ainda não sincronizado) ou vazio some quando há plataforma marcada.
+De onde vem:
+
+- anime: o `site` dos `streamingLinks` da AniList, sem repetir. **Não diz o país**: a AniList lista
+  sites do mundo todo (Hulu, Bilibili…) e o `language` vem nulo nos links de streaming.
+- filmes/séries: `watchProviders` (TMDB, só assinatura no Brasil — o mesmo "Onde assistir" do
+  drawer). `providerKey` junta ao serviço principal o plano com anúncios ("Netflix Standard with
+  Ads") e o canal revendido ("Max Amazon Channel"): o catálogo é o mesmo, e é o serviço que se assina.
+- jogos: `platforms` da IGDB (onde o jogo saiu, não onde você joga). O título é **"Plataformas"**,
+  no plural, porque "Plataforma" já é o rótulo do gênero platformer; `GAME_PLATFORM_LABELS` encurta
+  "PC (Microsoft Windows)".
+
 **Séries é a exceção**: o de Exibição é da série, não da temporada (o TMDB não dá status de exibição
 por temporada), então recorta a lista de entries **antes** do `buildSeasonGroups`, enquanto o de
-Status segue member-level. Gênero também é da série, mas recorta as coleções **depois** do
-`buildSeasonGroups` (coleção = série), para as opções contarem só séries que passam no Status das
-temporadas. O mapeamento `air_status` cru → `on_air`/`finished`/`upcoming` fica em
+Status segue member-level. Gênero e Onde assistir também são da série, mas recortam as coleções
+**depois** do `buildSeasonGroups` (coleção = série), para as opções contarem só séries que passam no
+Status das temporadas. O mapeamento `air_status` cru → `on_air`/`finished`/`upcoming` fica em
 `utils/seriesFormat.ts`.
 
 ## 4. Ordenação

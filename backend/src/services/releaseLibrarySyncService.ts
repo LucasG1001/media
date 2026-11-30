@@ -79,6 +79,7 @@ async function doRefreshGames(): Promise<void> {
           metacritic: game.metacritic,
           gameStatus: game.gameStatus,
           genres: game.genres,
+          platforms: game.platforms,
         });
       }
     } catch (error) {

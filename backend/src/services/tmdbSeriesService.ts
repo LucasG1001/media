@@ -1,4 +1,5 @@
-import { cachedRequest } from "../lib/httpClient.js";
+import { cachedRequest, httpRequest } from "../lib/httpClient.js";
+import { toWatchProviders } from "./tmdbWatchProviders.js";
 import type {
   TmdbTvListItem,
   TmdbTvDetail,
@@ -19,7 +20,6 @@ const CACHE_TTL_MS = 60 * 60 * 1000;
 const IMAGE_BASE = "https://image.tmdb.org/t/p";
 const POSTER_SIZE = "w500";
 const BACKDROP_SIZE = "w1280";
-const LOGO_SIZE = "w92";
 const STILL_SIZE = "w300";
 
 function buildImage(path: string | null, size: string): string | null {
@@ -64,12 +64,6 @@ function toSeriesDetail(series: TmdbTvDetail): SeriesDetail {
     (v) => v.site === "YouTube" && v.type === "Trailer"
   );
 
-  const flatrate = series["watch/providers"]?.results?.BR?.flatrate ?? [];
-  const watchProviders: WatchProvider[] = flatrate.map((p) => ({
-    name: p.provider_name,
-    logo: buildImage(p.logo_path, LOGO_SIZE),
-  }));
-
   const seasonList = toSeasonList(series);
 
   return {
@@ -80,7 +74,7 @@ function toSeriesDetail(series: TmdbTvDetail): SeriesDetail {
     tagline: series.tagline || null,
     airStatus: series.status || null,
     trailerKey: trailer?.key ?? null,
-    watchProviders,
+    watchProviders: toWatchProviders(series["watch/providers"]),
     seasonList,
     voteCount: series.vote_count,
   };
@@ -95,11 +89,9 @@ function toPageInfo(data: TmdbListResponse): SeriesPageInfo {
   };
 }
 
-async function queryTmdb<T>(path: string, params: Record<string, unknown>): Promise<T> {
-  return cachedRequest<T>(
-    { url: `${TMDB_URL}${path}`, params: { api_key: process.env.TMDB_API_KEY, language: "pt-BR", ...params } },
-    CACHE_TTL_MS
-  );
+async function queryTmdb<T>(path: string, params: Record<string, unknown>, cached = true): Promise<T> {
+  const config = { url: `${TMDB_URL}${path}`, params: { api_key: process.env.TMDB_API_KEY, language: "pt-BR", ...params } };
+  return cached ? cachedRequest<T>(config, CACHE_TTL_MS) : httpRequest<T>(config);
 }
 
 export async function fetchPopularSeries(year: number, month: number | undefined, page = 1): Promise<SeriesListResult> {
@@ -161,12 +153,13 @@ export interface SeriesSyncResult {
   seasonList: SeasonMeta[];
   genres: string[];
   imdbId: string | null;
+  watchProviders: WatchProvider[];
 }
 
 // O /tv/:id não traz imdb_id no corpo como o /movie/:id; vem em external_ids,
-// anexado na mesma requisição.
+// anexado na mesma requisição. Sem cache pelo mesmo motivo do fetchMovieSyncData.
 export async function fetchSeriesSyncData(id: number): Promise<SeriesSyncResult> {
-  const data = await queryTmdb<TmdbTvDetail>(`/tv/${id}`, { append_to_response: "external_ids" });
+  const data = await queryTmdb<TmdbTvDetail>(`/tv/${id}`, { append_to_response: "external_ids,watch/providers" }, false);
   const next = data.next_episode_to_air ?? null;
   const nextAiringEpisode =
     next && next.air_date
@@ -194,6 +187,7 @@ export async function fetchSeriesSyncData(id: number): Promise<SeriesSyncResult>
     seasonList: toSeasonList(data),
     genres: (data.genres ?? []).map((g) => g.name),
     imdbId: data.external_ids?.imdb_id || null,
+    watchProviders: toWatchProviders(data["watch/providers"]),
   };
 }
 

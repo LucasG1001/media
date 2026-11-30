@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
   movieCreateSchema,
+  movieUpdateSchema,
   gameCreateSchema,
+  gameUpdateSchema,
   bookCreateSchema,
   animeCreateSchema,
   seriesUpdateSchema,
@@ -87,6 +89,31 @@ describe("library schemas", () => {
   it("does not accept another media's rewatch status", () => {
     expect(gameCreateSchema.safeParse({ igdbId: 1, title: "X", status: "rewatching" }).success).toBe(false);
     expect(bookCreateSchema.safeParse({ hardcoverId: 1, title: "X", status: "replaying" }).success).toBe(false);
+  });
+
+  // O drawer grava onde assistir e as plataformas pelo PUT genérico ao abrir; campo
+  // fora do schema seria descartado em silêncio.
+  it("keeps where to watch and platforms on update", () => {
+    const providers = [
+      { name: "Netflix", logo: "https://image.tmdb.org/t/p/w92/netflix.jpg" },
+      { name: "Globoplay", logo: null },
+    ];
+    expect(movieUpdateSchema.parse({ watchProviders: providers })).toEqual({ watchProviders: providers });
+    expect(seriesUpdateSchema.parse({ watchProviders: providers })).toEqual({ watchProviders: providers });
+    expect(gameUpdateSchema.parse({ platforms: ["PC (Microsoft Windows)"] })).toEqual({
+      platforms: ["PC (Microsoft Windows)"],
+    });
+  });
+
+  it("rejects a provider without a name", () => {
+    expect(movieUpdateSchema.safeParse({ watchProviders: [{ name: "", logo: null }] }).success).toBe(false);
+    expect(seriesUpdateSchema.safeParse({ watchProviders: [{ logo: null }] }).success).toBe(false);
+  });
+
+  // Jogo antigo sai em dezenas de plataformas; um 400 derrubaria o PUT inteiro do drawer.
+  it("accepts a game released on many platforms", () => {
+    const platforms = Array.from({ length: 60 }, (_, i) => `Plataforma ${i}`);
+    expect(gameUpdateSchema.safeParse({ platforms }).success).toBe(true);
   });
 });
 

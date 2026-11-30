@@ -14,6 +14,13 @@ Card e grade da aba de catálogo (resultado de busca na API externa). O mesmo `M
 na biblioteca, dentro do `FranchiseGrid` — as props que mudam seu comportamento lá
 (`isCollectionCover`, chip de último acesso) estão em `docs/frontend-colecoes.md`.
 
+O rodapé do card (`renderMeta` em `config/cards.tsx`) mostra onde assistir, até 3 ícones: anime usa
+os `streamingLinks` da AniList (catálogo e biblioteca); filmes e séries usam os logos de
+`watchProviders` (`providerIcons`, um por serviço via `uniqueProviders`) **só na biblioteca** — as
+listagens do catálogo do TMDB não trazem provedor, e buscá-lo custaria 1 requisição por card. Em
+séries, capa e temporadas mostram os logos da série. Jogos mostram ícones de loja (`storeSlugs`),
+que só existem no catálogo.
+
 ## 2. Biblioteca — `FranchiseGrid`
 
 Biblioteca agrupada por franquia/coleção, com seleção em lote só de **status** (`SelectionBar`).

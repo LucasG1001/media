@@ -1,3 +1,5 @@
+import type { WatchProvider } from "./series";
+
 export type SeriesLibraryStatus = "plan_to_watch" | "watched" | "rewatching" | "dropped";
 
 export interface SeriesNextAiringEpisode {
@@ -33,6 +35,8 @@ export interface SeriesSeasonState {
 
 export interface SeriesLibraryEntry {
   genres?: string[] | null;
+  // Onde assistir (TMDB, BR, só assinatura); null = ainda não sincronizado.
+  watchProviders?: WatchProvider[] | null;
   id: string;
   tmdbId: number;
   title: string;
@@ -72,6 +76,7 @@ export interface CreateSeriesLibraryEntry {
 
 export interface UpdateSeriesLibraryEntry {
   genres?: string[] | null;
+  watchProviders?: WatchProvider[] | null;
   title?: string;
   posterImage?: string | null;
   status?: SeriesLibraryStatus;

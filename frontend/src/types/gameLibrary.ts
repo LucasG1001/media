@@ -14,6 +14,8 @@ export interface GameLibraryEntry {
   collectionId: number | null;
   isCover: boolean;
   gameModes: string[] | null;
+  // Plataformas da IGDB (PC, PS5…); null = ainda não sincronizado.
+  platforms?: string[] | null;
   syncedAt: string | null;
   notes: string | null;
   finishedAt: string | null;
@@ -54,6 +56,7 @@ export interface UpdateGameLibraryEntry {
   released?: string | null;
   metacritic?: number | null;
   gameStatus?: string;
+  platforms?: string[] | null;
   notes?: string | null;
 }
 

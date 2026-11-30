@@ -28,6 +28,7 @@ import { SERIES_AIR_GROUP_LABELS, seriesAirGroup, type SeriesAirGroup } from "..
 import { sortGroupsByAvgScore, sortGroupsByMemberDate } from "../../utils/sortGroups";
 import { lastAccessTimeOf } from "../../utils/lastAccess";
 import { buildGenreOptions, hasAllGenres, sameGenres, toggleGenre } from "../../utils/genreFacets";
+import { buildPlatformOptions, hasAnyPlatform, providerNames, sameProviders } from "../../utils/platformFacets";
 import { collectionNav } from "../../utils/collectionNav";
 import { filterGroupsBySearch } from "../../utils/filterGroupsBySearch";
 import styles from "./SeriesPage.module.css";
@@ -52,6 +53,7 @@ export function SeriesPage() {
   const [seasonModal, setSeasonModal] = useState<{ entry: SeriesLibraryEntry; member: SeasonMember } | null>(null);
   const [libraryFilter, setLibraryFilter] = useState<SeriesLibraryStatus[]>([]);
   const [airFilter, setAirFilter] = useState<SeriesAirGroup[]>([]);
+  const [platformFilter, setPlatformFilter] = useState<string[]>([]);
   const [genreFilter, setGenreFilter] = useState<string[]>([]);
   const sort = useSingleSort("release");
   const [selectedYear, setSelectedYear] = useState(getCurrentYear());
@@ -154,7 +156,8 @@ export function SeriesPage() {
         entry.firstAirDate !== seriesDetail.firstAirDate ||
         entry.title !== seriesDetail.title ||
         entry.posterImage !== seriesDetail.posterImage ||
-        !sameGenres(entry.genres, seriesDetail.genres);
+        !sameGenres(entry.genres, seriesDetail.genres) ||
+        !sameProviders(entry.watchProviders, seriesDetail.watchProviders);
 
       if (needsUpdate) {
         updateEntry(entry.id, {
@@ -165,6 +168,7 @@ export function SeriesPage() {
           firstAirDate: seriesDetail.firstAirDate,
           seriesStatus: seriesDetail.seriesStatus,
           genres: seriesDetail.genres,
+          watchProviders: seriesDetail.watchProviders,
         });
       }
     }
@@ -183,11 +187,13 @@ export function SeriesPage() {
   // Filtro de status age POR TEMPORADA (como filmes): reduz a coleção às que
   // batem; sem filtro esconde só as séries 100% abandonadas. Já o de exibição é
   // da SÉRIE (o TMDB não dá status de exibição por temporada), então recorta a
-  // lista de entries antes de montar as coleções. Gênero também é da série: cada
-  // coleção é uma série, então recorta as coleções já montadas — assim as opções
-  // facetadas contam só séries que passam no filtro de status das temporadas.
-  const { collectionGroups, genreOptions } = useMemo(() => {
-    const hasFilter = libraryFilter.length > 0 || airFilter.length > 0 || genreFilter.length > 0;
+  // lista de entries antes de montar as coleções. Gênero e onde assistir também
+  // são da série: cada coleção é uma série, então recortam as coleções já montadas
+  // — assim as opções facetadas contam só séries que passam no filtro de status
+  // das temporadas.
+  const { collectionGroups, genreOptions, platformOptions } = useMemo(() => {
+    const hasFilter =
+      libraryFilter.length > 0 || airFilter.length > 0 || platformFilter.length > 0 || genreFilter.length > 0;
     const memberFilter = libraryFilter.length > 0
       ? (m: SeasonMember) => libraryFilter.includes(m.status as SeriesLibraryStatus)
       : undefined;
@@ -198,9 +204,14 @@ export function SeriesPage() {
 
     const { groups, lookup } = buildSeasonGroups(entries, memberFilter);
     const genresByTmdb = new Map(entries.map((e) => [e.tmdbId, e.genres]));
+    const providersByTmdb = new Map(entries.map((e) => [e.tmdbId, providerNames(e.watchProviders)]));
     const genresOf = (g: (typeof groups)[number]) => genresByTmdb.get(g.members[0]?.tmdbId ?? -1);
-    const genreOptions = buildGenreOptions(groups, genreFilter, genresOf);
-    let result = genreFilter.length > 0 ? groups.filter((g) => hasAllGenres(genresOf(g), genreFilter)) : groups;
+    const platformsOf = (g: (typeof groups)[number]) => providersByTmdb.get(g.members[0]?.tmdbId ?? -1);
+    const genreOk = (g: (typeof groups)[number]) => hasAllGenres(genresOf(g), genreFilter);
+    const platformOk = (g: (typeof groups)[number]) => hasAnyPlatform(platformsOf(g), platformFilter);
+    const genreOptions = buildGenreOptions(groups.filter(platformOk), genreFilter, genresOf);
+    const platformOptions = buildPlatformOptions(groups.filter(genreOk), platformFilter, platformsOf);
+    let result = groups.filter((g) => genreOk(g) && platformOk(g));
     if (!hasFilter) {
       result = result.filter((g) => g.members.some((m) => m.status !== "dropped"));
     }
@@ -210,8 +221,8 @@ export function SeriesPage() {
       ? sortGroupsByAvgScore(result, sort.dir)
       : sortGroupsByMemberDate(result, seasonDateOf, sort.dir);
     result = filterGroupsBySearch(result, librarySearch);
-    return { collectionGroups: { groups: result, lookup }, genreOptions };
-  }, [libraryEntries, libraryFilter, airFilter, genreFilter, librarySearch, sort.field, sort.dir]);
+    return { collectionGroups: { groups: result, lookup }, genreOptions, platformOptions };
+  }, [libraryEntries, libraryFilter, airFilter, platformFilter, genreFilter, librarySearch, sort.field, sort.dir]);
 
   const displayLoading = activeTab === "library" ? libraryLoading : loading;
   const displayError = activeTab === "library" ? libraryError : error;
@@ -234,7 +245,7 @@ export function SeriesPage() {
 
   const gridKey =
     activeTab === "library"
-      ? `library-${libraryFilter.join(",")}-${airFilter.join(",")}-${genreFilter.join(",")}-${sort.field}-${sort.dir}-${librarySearch}`
+      ? `library-${libraryFilter.join(",")}-${airFilter.join(",")}-${platformFilter.join(",")}-${genreFilter.join(",")}-${sort.field}-${sort.dir}-${librarySearch}`
       : activeTab === "search"
       ? `search-${debouncedSearch}`
       : `popular-${selectedYear}-${selectedMonth}`;
@@ -278,6 +289,13 @@ export function SeriesPage() {
           onToggle: (v) => toggleAirFilter(v as SeriesAirGroup),
         },
         {
+          key: "platforms",
+          title: "Onde assistir",
+          options: platformOptions,
+          selected: platformFilter,
+          onToggle: (v) => setPlatformFilter((prev) => toggleGenre(prev, v)),
+        },
+        {
           key: "genres",
           title: "Gêneros",
           options: genreOptions,
@@ -288,6 +306,7 @@ export function SeriesPage() {
       onClearFilters={() => {
         setLibraryFilter([]);
         setAirFilter([]);
+        setPlatformFilter([]);
         setGenreFilter([]);
       }}
       sort={{

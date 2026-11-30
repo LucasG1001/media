@@ -14,6 +14,8 @@ export interface GameLibraryEntry {
   collectionId: number | null;
   isCover: boolean;
   gameModes: string[] | null;
+  // Plataformas da IGDB (PC, PS5…); NULL = nunca buscado, [] = nenhuma conhecida.
+  platforms: string[] | null;
   syncedAt: string | null;
   notes: string | null;
   finishedAt: string | null;
@@ -34,6 +36,7 @@ export interface CreateGameLibraryEntry {
   gameStatus?: string;
   collectionId?: number | null;
   gameModes?: string[] | null;
+  platforms?: string[] | null;
 }
 
 export interface UpdateGameLibraryEntry {
@@ -45,11 +48,13 @@ export interface UpdateGameLibraryEntry {
   released?: string | null;
   metacritic?: number | null;
   gameStatus?: string;
+  platforms?: string[] | null;
   notes?: string | null;
 }
 
 export interface GameSyncData {
   genres: string[];
+  platforms: string[];
   title: string;
   backgroundImage: string | null;
   released: string | null;
@@ -71,6 +76,7 @@ export interface GameLibraryRow {
   collection_id: number | null;
   is_cover: boolean;
   game_modes: string[] | null;
+  platforms: string[] | null;
   synced_at: string | null;
   notes: string | null;
   finished_at: string | null;

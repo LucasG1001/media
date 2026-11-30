@@ -1,5 +1,6 @@
 import type { CollectionGroup } from "./buildCollectionGroups";
 import type { SeriesLibraryEntry } from "../types/seriesLibrary";
+import type { WatchProvider } from "../types/series";
 import { averageScore } from "./librarySort";
 
 // Membro sintético da "coleção de temporadas". Satisfaz o contrato exigido por
@@ -29,9 +30,10 @@ export interface SeasonMember {
   // estado é o da única temporada. Não é coleção — vira card simples.
   isOnlySeason?: boolean;
   // Da série, repetidos em todo membro: a lista da visão de detalhe mostra os
-  // gêneros e a exibição na linha da série.
+  // gêneros e a exibição na linha da série, e o card mostra onde assistir.
   genres?: string[] | null;
   airStatus?: string | null;
+  watchProviders?: WatchProvider[] | null;
 }
 
 export type SeasonGroup = CollectionGroup<SeasonMember>;
@@ -66,6 +68,7 @@ function seriesRepresentative(
     hasSeasons,
     genres: entry.genres ?? null,
     airStatus: entry.airStatus,
+    watchProviders: entry.watchProviders ?? null,
   };
 }
 
@@ -114,6 +117,7 @@ export function buildSeasonGroups(
         isCover: entry.coverSeason === s.number,
         genres: entry.genres ?? null,
         airStatus: entry.airStatus,
+        watchProviders: entry.watchProviders ?? null,
       };
     });
 

@@ -5,6 +5,13 @@ const nullableString = z.string().nullish();
 const nullableNumber = z.number().nullish();
 const notes = z.string().max(20000).nullish();
 const genres = z.array(z.string().min(1).max(80)).max(50).optional();
+const watchProviders = z
+  .array(z.object({ name: z.string().min(1).max(120), logo: z.string().max(500).nullable() }))
+  .max(50)
+  .optional();
+// Folgado de propósito: jogo antigo sai em dezenas de plataformas, e um 400 aqui
+// derrubaria o PUT inteiro que o drawer manda ao abrir.
+const platforms = z.array(z.string().min(1).max(120)).max(200).optional();
 
 export const movieCreateSchema = z.object({
   tmdbId: z.number(),
@@ -16,6 +23,7 @@ export const movieCreateSchema = z.object({
   runtime: nullableNumber,
   movieStatus: z.string().optional(),
   genres,
+  watchProviders,
 });
 export const movieUpdateSchema = movieCreateSchema.partial().extend({ notes });
 
@@ -30,6 +38,7 @@ export const seriesCreateSchema = z.object({
   episodes: nullableNumber,
   seriesStatus: z.string().optional(),
   genres,
+  watchProviders,
 });
 export const seriesUpdateSchema = seriesCreateSchema.partial();
 
@@ -44,6 +53,7 @@ export const gameCreateSchema = z.object({
   gameStatus: z.string().optional(),
   gameModes: z.array(z.string()).optional(),
   genres,
+  platforms,
 });
 export const gameUpdateSchema = gameCreateSchema.partial().extend({ notes });
 
